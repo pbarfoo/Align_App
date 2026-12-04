@@ -31,9 +31,10 @@ import {
   type Principle,
 } from './data';
 import { supabase } from './supabase';
+import { Radar, sampleOpportunities, reviewQueue, readDecisions, type Decisions, type Decision, type Opportunity } from './Radar';
 import type { Session } from '@supabase/supabase-js';
 
-type Tab = 'foundation' | 'align' | 'today';
+type Tab = 'foundation' | 'align' | 'today' | 'radar';
 
 interface ActionInput {
   startDate?: string;
@@ -297,6 +298,13 @@ export default function App() {
 
   // App state
   const [tab, setTab] = useState<Tab>('align');
+  const [radarDecisions, setRadarDecisions] = useState<Decisions>({});
+  const [radarPreview, setRadarPreview] = useState(true);
+  const [radarItems, setRadarItems] = useState<Opportunity[]>([]);
+  const [radarError, setRadarError] = useState('');
+  const [radarLoading, setRadarLoading] = useState(false);
+  const radarKey = `align-radar-sample-v1-${session?.user.id ?? 'none'}`;
+  useEffect(() => { setRadarDecisions(readDecisions(radarKey)); setRadarItems([]); setRadarPreview(true); }, [radarKey]);
   const [domains, setDomains] = useState<Domain[]>(seedDomains);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [habits, setHabits] = useState<Habit[]>([]);
@@ -640,6 +648,29 @@ export default function App() {
     toastTimer.current = setTimeout(() => setToast(null), action ? 6000 : 2500);
   };
 
+  const refreshRadar = async () => {
+    if (!session || radarPreview) return;
+    setRadarLoading(true); setRadarError('');
+    const { data, error } = await supabase.from('career_opportunities').select('*').eq('user_id', session.user.id).order('created_at', { ascending: false });
+    if (error) { setRadarError('Live feed is not connected yet.'); setRadarItems([]); }
+    else {
+      setRadarItems((data ?? []).map(r => ({ id: r.id, title: r.title, organization: r.organization, category: r.category, description: r.description, relevance: r.relevance, deadline: r.deadline ?? undefined, source: r.source_url ?? undefined, suggestedGoalId: r.suggested_goal_id ?? undefined })));
+      setRadarDecisions(Object.fromEntries((data ?? []).filter(r => r.decision).map(r => [r.id, r.decision])));
+    }
+    setRadarLoading(false);
+  };
+  useEffect(() => { if (tab === 'radar' && !radarPreview) void refreshRadar(); }, [tab, radarPreview, session?.user.id]);
+  const decideRadar = (id: string, decision?: Decision) => {
+    if (radarPreview) {
+      setRadarDecisions(prev => { const next = { ...prev }; if (decision) next[id] = decision; else delete next[id]; try { localStorage.setItem(radarKey, JSON.stringify(next)); } catch {} return next; });
+      return;
+    }
+    if (!session) return;
+    void supabase.from('career_opportunities').update({ decision: decision ?? null }).eq('id', id).eq('user_id', session.user.id).select('id').single().then(({ error }) => {
+      if (error) flash('Could not save decision', true); else void refreshRadar();
+    });
+  };
+
   if (authLoading || !dataLoaded) {
     return (
       <div className="app-loading">
@@ -649,9 +680,21 @@ export default function App() {
   }
   if (!session) return <LoginScreen />;
 
+  const radarFeed = radarPreview ? sampleOpportunities : radarItems;
+  const radarCount = reviewQueue(radarFeed, radarDecisions, false, toDateStr(new Date())).length;
+  const unavailableRadarGoals = expandGoalSubtrees(goals, goals.filter(g => g.archivedAt || g.completedAt).map(g => g.id));
+  const radarGoals = goals.filter(g => g.domainId === 'career' && !unavailableRadarGoals.has(g.id));
+
   return (
     <div className="app">
       <main>
+        {tab === 'radar' && <Radar key={`${session.user.id}-${radarPreview}`} items={radarFeed} decisions={radarDecisions} onDecision={decideRadar} goals={radarGoals} preview={radarPreview} loading={radarLoading} error={radarError} onPreview={() => { setRadarDecisions(radarPreview ? {} : readDecisions(radarKey)); setRadarPreview(v => !v); }} onRefresh={() => { if (radarPreview) { setRadarDecisions({}); try { localStorage.removeItem(radarKey); } catch {} } else void refreshRadar(); }} onAdd={async (o, goalId, title, dueDate) => {
+          if (radarPreview) { decideRadar(o.id, 'added'); flash('Task added (demo only)'); return; }
+          if (!radarGoals.some(g => g.id === goalId)) throw new Error('Choose an active Career goal');
+          const { error } = await supabase.rpc('career_opportunity_add_task', { opportunity_id: o.id, target_goal_id: goalId, task_title: title, task_due_date: dueDate || null });
+          if (error) { flash('Could not add task: ' + error.message, true); throw error; }
+          flash('Task added to Career'); void refreshRadar(); setReloadKey(k => k + 1);
+        }} />}
         {tab === 'foundation' && (
           <Foundation
             domains={domains}
@@ -807,6 +850,7 @@ export default function App() {
         <NavBtn label="Foundation" active={tab === 'foundation'} onClick={() => setTab('foundation')} icon={<IconBase />} />
         <NavBtn label="Align" active={tab === 'align'} onClick={() => setTab('align')} icon={<IconAlign />} />
         <NavBtn label="Today" active={tab === 'today'} onClick={() => setTab('today')} icon={<IconCheck />} />
+        <button className={`radar-nav${tab === 'radar' ? ' active' : ''}`} onClick={() => setTab('radar')} aria-label={`Radar, ${radarCount} opportunities`}><svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l7-7"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>Radar{radarCount > 0 && <span className="radar-badge">{radarCount}</span>}</button>
       </nav>
     </div>
   );
