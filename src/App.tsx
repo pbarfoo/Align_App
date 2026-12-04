@@ -654,7 +654,7 @@ export default function App() {
     const { data, error } = await supabase.from('career_opportunities').select('*').eq('user_id', session.user.id).order('created_at', { ascending: false });
     if (error) { setRadarError('Live feed is not connected yet.'); setRadarItems([]); }
     else {
-      setRadarItems((data ?? []).map(r => ({ id: r.id, title: r.title, organization: r.organization, category: r.category, description: r.description, relevance: r.relevance, deadline: r.deadline ?? undefined, source: r.source_url ?? undefined, suggestedGoalId: r.suggested_goal_id ?? undefined })));
+      setRadarItems((data ?? []).map(r => ({ id: r.id, title: r.title, organization: r.organization, category: r.category, description: r.description, relevance: r.relevance, deadline: r.deadline ?? undefined, source: r.source_url ?? undefined, suggestedGoalId: r.suggested_goal_id ?? undefined, assessment: r.assessment ?? undefined, timeline: Array.isArray(r.timeline) ? r.timeline.filter((t: any) => typeof t?.label === 'string' && typeof t?.date === 'string') : undefined })));
       setRadarDecisions(Object.fromEntries((data ?? []).filter(r => r.decision).map(r => [r.id, r.decision])));
     }
     setRadarLoading(false);
