@@ -1563,13 +1563,31 @@ h1 {
 .radar-notice { font-size: 13px; color: var(--muted); margin: 12px 0; }
 .radar-notice button, .radar-undo, .radar-source { color: var(--accent); text-decoration: underline; }
 .radar-progress { text-align: center; font-size: 12px; color: var(--muted); margin: 14px 0; }
+.radar-view { display: flex; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 16px; }
+.radar-view button { flex: 1; padding: 9px 6px; font-size: 13px; color: var(--muted); border-radius: 8px; }
+.radar-view button.selected { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.radar-list { display: grid; gap: 10px; }
+.radar-list-row { display: flex; gap: 12px; justify-content: space-between; align-items: center; text-align: left; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.radar-list-row strong { display: block; margin: 5px 0; font-size: 15px; }
+.radar-list-row small { color: var(--muted); font-size: 12px; }
+.radar-card-head { display: flex; justify-content: space-between; align-items: center; }
+.radar-score, .radar-list-score { color: var(--accent); background: var(--accent-soft); padding: 7px 10px; border-radius: 10px; font-size: 19px; font-weight: 700; white-space: nowrap; }
+.radar-score small, .radar-list-score small { font-size: 10px; font-weight: 400; color: var(--muted); }
+.radar-score-detail, .radar-timeline { margin: 16px 0; padding: 12px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.radar-score-detail summary { cursor: pointer; color: var(--accent); }
+.radar-score-detail div, .radar-timeline div { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; margin-top: 10px; }
+.radar-score-detail div span, .radar-timeline time { color: var(--muted); }
+.radar-timeline > strong { font-size: 13px; }
 .radar-card { padding: 24px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 35px #0002; animation: fade .25s ease; }
 .radar-card h2 { font-size: 25px; letter-spacing: -.03em; line-height: 1.2; margin: 10px 0 5px; }
 .radar-org, .radar-deadline { color: var(--muted); font-size: 13px; }
 .radar-description { margin: 25px 0; }
 .radar-relevance { padding: 14px; background: var(--accent-soft); border-radius: 12px; margin: 0 0 20px; font-size: 14px; }
 .radar-relevance strong { color: var(--accent); font-size: 12px; display: block; margin-bottom: 5px; }
-.radar-source { display: inline-block; margin-top: 10px; font-size: 13px; }
+.radar-source-wrap { display: grid; gap: 5px; margin-top: 12px; }
+.radar-source-wrap small { color: var(--muted); font-size: 11px; }
+.radar-source { display: block; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 10px; font-size: 14px; font-weight: 600; text-align: center; text-decoration: none; }
+.radar-source:hover { background: var(--accent-soft); }
 .radar-actions, .radar-form { display: grid; gap: 10px; margin-top: 25px; }
 .radar-actions { grid-template-columns: 1fr 1fr; }
 .radar-actions .radar-add { grid-column: 1/-1; }
