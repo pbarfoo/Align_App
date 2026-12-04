@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { reviewQueue, sampleOpportunities, opportunityScore } from './Radar';
+import { reviewQueue, sampleOpportunities, opportunityScore, radarScore } from './Radar';
 
 describe('career opportunity review queue', () => {
   const today = '2026-12-04';
@@ -25,5 +25,14 @@ describe('career opportunity review queue', () => {
   });
   it('sorts highest scores first independently of input order', () => {
     expect(reviewQueue([...sampleOpportunities].reverse(), {}, false, today)[0].id).toBe(sampleOpportunities[0].id);
+  });
+  it('preserves imported scores and moves closed, applied, and expired records into the archive', () => {
+    const open = { ...sampleOpportunities[0], portalFit: 42, sourceStage: 'Researching' };
+    const applied = { ...sampleOpportunities[1], sourceStage: 'Applied' };
+    const closed = { ...sampleOpportunities[2], sourceStage: 'Closed' };
+    const expired = { ...sampleOpportunities[3], deadline: '2026-12-03' };
+    expect(radarScore(open)).toBe(42);
+    expect(reviewQueue([open, applied, closed, expired], {}, false, today)).toEqual([open]);
+    expect(reviewQueue([open, applied, closed, expired], {}, false, today, true)).toHaveLength(3);
   });
 });
