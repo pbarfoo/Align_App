@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { reviewQueue, sampleOpportunities } from './Radar';
+import { reviewQueue, sampleOpportunities, opportunityScore } from './Radar';
 
 describe('career opportunity review queue', () => {
   const today = '2026-12-04';
@@ -17,5 +17,13 @@ describe('career opportunity review queue', () => {
     expect(reviewQueue([expired], {}, false, today)).toEqual([]);
     expect(reviewQueue([expired], { [expired.id]: 'later' }, true, today)).toEqual([]);
     expect(reviewQueue([{ ...expired, deadline: today }], {}, false, today)).toHaveLength(1);
+  });
+  it('weights score factors and treats missing or invalid inputs as unscored', () => {
+    expect(opportunityScore({ goalFit: 100, strategicValue: 80, feasibility: 50, timing: 0 })).toBe(70);
+    expect(opportunityScore(undefined)).toBeUndefined();
+    expect(opportunityScore({ goalFit: 120, strategicValue: 80, feasibility: 50, timing: 0 })).toBeUndefined();
+  });
+  it('sorts highest scores first independently of input order', () => {
+    expect(reviewQueue([...sampleOpportunities].reverse(), {}, false, today)[0].id).toBe(sampleOpportunities[0].id);
   });
 });
