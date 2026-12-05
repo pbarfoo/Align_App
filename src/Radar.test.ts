@@ -40,13 +40,12 @@ describe('career opportunity review queue', () => {
   it('sorts highest scores first independently of input order', () => {
     expect(reviewQueue([...sampleOpportunities].reverse(), {}, today)[0].id).toBe(sampleOpportunities[0].id);
   });
-  it('preserves imported scores and moves closed, applied, and expired records into the archive', () => {
+  it('preserves imported scores and excludes closed, applied, and expired records from review', () => {
     const open = { ...sampleOpportunities[0], portalFit: 42, sourceStage: 'Researching' };
     const applied = { ...sampleOpportunities[1], sourceStage: 'Applied' };
     const closed = { ...sampleOpportunities[2], sourceStage: 'Closed' };
     const expired = { ...sampleOpportunities[3], deadline: '2026-12-03' };
     expect(radarScore(open)).toBe(42);
     expect(reviewQueue([open, applied, closed, expired], {}, today)).toEqual([open]);
-    expect(reviewQueue([open, applied, closed, expired], {}, today, true)).toHaveLength(3);
   });
 });
