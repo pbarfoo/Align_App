@@ -853,7 +853,7 @@ export default function App() {
         <NavBtn label="Foundation" active={tab === 'foundation'} onClick={() => setTab('foundation')} icon={<IconBase />} />
         <NavBtn label="Align" active={tab === 'align'} onClick={() => setTab('align')} icon={<IconAlign />} />
         <NavBtn label="Today" active={tab === 'today'} onClick={() => setTab('today')} icon={<IconCheck />} />
-        <button className={`radar-nav${tab === 'radar' ? ' active' : ''}`} onClick={() => setTab('radar')} aria-label={`Radar, ${radarCount} opportunities`}><svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l7-7"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>Radar{radarCount > 0 && <span className="radar-badge">{radarCount}</span>}</button>
+        <button className={`radar-nav${tab === 'radar' ? ' active' : ''}`} onClick={() => setTab('radar')} aria-current={tab === 'radar' ? 'page' : undefined} aria-label={`Radar, ${radarCount} opportunities`}><svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l7-7"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>Radar{radarCount > 0 && <span className="radar-badge">{radarCount}</span>}</button>
       </nav>
     </div>
   );
