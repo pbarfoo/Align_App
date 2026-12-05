@@ -8,15 +8,14 @@ export type Opportunity = {
   assessment?: Assessment;
   timeline?: { label: string; date: string }[];
   portalFit?: number;
-  portalAssessment?: Record<string, number>;
   sourceStage?: string;
   closingNote?: string;
 };
 export type Assessment = { goalFit: number; strategicValue: number; feasibility: number; timing: number };
-export const scoreFactors = [ ['goalFit', 'Goal fit', 40], ['strategicValue', 'Strategic value', 25], ['feasibility', 'Feasibility', 20], ['timing', 'Timing', 15] ] as const;
+const scoreWeights = [['goalFit', 40], ['strategicValue', 25], ['feasibility', 20], ['timing', 15]] as const;
 export function opportunityScore(assessment?: Assessment): number | undefined {
-  if (!assessment || scoreFactors.some(([key]) => !Number.isFinite(assessment[key]) || assessment[key] < 0 || assessment[key] > 100)) return undefined;
-  return Math.round(scoreFactors.reduce((sum, [key, , weight]) => sum + assessment[key] * weight / 100, 0));
+  if (!assessment || scoreWeights.some(([key]) => !Number.isFinite(assessment[key]) || assessment[key] < 0 || assessment[key] > 100)) return undefined;
+  return Math.round(scoreWeights.reduce((sum, [key, weight]) => sum + assessment[key] * weight / 100, 0));
 }
 export function radarScore(o?: Opportunity): number | undefined {
   if (!o) return undefined;
@@ -207,8 +206,6 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, preview, loa
       <article key={opportunity.id} className="radar-card">
         <div className="radar-card-head"><div className="eyebrow">{opportunity.category}</div><span className="radar-score">{score ?? '—'}<small>/100</small></span></div><h2>{opportunity.title}</h2><p className="radar-org">{opportunity.organization}</p>
         <p className="radar-description">{opportunity.description}</p>
-        {opportunity.assessment && score !== undefined && <details className="radar-score-detail"><summary>Alignment score breakdown</summary>{scoreFactors.map(([key, label, weight]) => <div key={key}><span>{label} ({weight}%)</span><strong>{opportunity.assessment![key]}/100</strong></div>)}</details>}
-        {opportunity.portalFit !== undefined && <details className="radar-score-detail"><summary>Original Portal score</summary>{opportunity.portalAssessment ? ([['vision','Vision alignment'],['goals','Goal alignment'],['impact','Impact'],['lifeFit','Life fit'],['effort','Effort efficiency'],['time','Time efficiency'],['cost','Cost efficiency']] as const).map(([key,label]) => typeof opportunity.portalAssessment![key] === 'number' && <div key={key}><span>{label}</span><strong>{opportunity.portalAssessment![key]}/5</strong></div>) : <p>Imported assessment · {opportunity.portalFit}/100</p>}</details>}
         {timeline.length > 0 && <div className="radar-timeline"><strong>Timeline</strong>{timeline.map((t, i) => <div key={`${t.date}-${i}`}><span>{t.label}</span><time dateTime={t.date}>{formatDate(t.date)}</time></div>)}</div>}
         {opportunity.closingNote && <p className="radar-deadline">Portal timing: {opportunity.closingNote}</p>}
         {archive && <p className="radar-notice">Status: {decisions[opportunity.id] ?? opportunity.sourceStage ?? 'Expired'}</p>}

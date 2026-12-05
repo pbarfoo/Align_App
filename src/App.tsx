@@ -660,7 +660,7 @@ export default function App() {
     if (request !== radarRequest.current) return;
     if (error) { setRadarError('Live feed is not connected yet.'); setRadarItems([]); }
     else {
-      setRadarItems((data ?? []).map(r => ({ id: r.id, title: r.title, organization: r.organization, category: r.category, description: r.description, deadline: r.deadline ?? undefined, source: r.source_url ?? undefined, suggestedGoalId: r.suggested_goal_id ?? undefined, assessment: r.assessment ?? undefined, timeline: Array.isArray(r.timeline) ? r.timeline.filter((t: any) => typeof t?.label === 'string' && typeof t?.date === 'string') : undefined, portalFit: r.portal_fit ?? undefined, portalAssessment: r.portal_assessment ?? undefined, sourceStage: r.source_stage ?? undefined, closingNote: r.closing_note ?? undefined })));
+      setRadarItems((data ?? []).map(r => ({ id: r.id, title: r.title, organization: r.organization, category: r.category, description: r.description, deadline: r.deadline ?? undefined, source: r.source_url ?? undefined, suggestedGoalId: r.suggested_goal_id ?? undefined, assessment: r.assessment ?? undefined, timeline: Array.isArray(r.timeline) ? r.timeline.filter((t: any) => typeof t?.label === 'string' && typeof t?.date === 'string') : undefined, portalFit: r.portal_fit ?? undefined, sourceStage: r.source_stage ?? undefined, closingNote: r.closing_note ?? undefined })));
       setRadarDecisions(Object.fromEntries((data ?? []).filter(r => r.decision).map(r => [r.id, r.decision])));
     }
     setRadarLoading(false);
