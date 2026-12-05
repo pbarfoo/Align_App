@@ -43,9 +43,11 @@ export function reviewQueue(items: Opportunity[], decisions: Decisions, today: s
     || (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'));
 }
 
+const dueSoonDays = 30;
+
 export function dueSoonQueue(items: Opportunity[], decisions: Decisions, today: string): Opportunity[] {
   const cutoff = new Date(`${today}T00:00:00Z`);
-  cutoff.setUTCDate(cutoff.getUTCDate() + 10);
+  cutoff.setUTCDate(cutoff.getUTCDate() + dueSoonDays);
   const lastDay = cutoff.toISOString().slice(0, 10);
   return items.filter(({ id, deadline, sourceStage }) =>
     (!sourceStage || sourceStage === 'Researching') &&
@@ -215,7 +217,7 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
       <button aria-pressed={dueSoon} onClick={() => changeFilter('due')} disabled={saving}>Due soon</button>
     </div>
     {error ? <p className="radar-notice" role="alert">{error}</p> : loading && items.length === 0 ? <p className="radar-notice">Loading opportunities…</p> : opportunity ? <>
-      <div className="radar-progress">{queue.length} {dueSoon ? 'due in the next 10 days' : 'awaiting review'}</div>
+      <div className="radar-progress">{queue.length} {dueSoon ? `due in the next ${dueSoonDays} days` : 'awaiting review'}</div>
       {view === 'list' ? <div className="radar-list">
         <p className="radar-swipe-hint">Swipe left to remove · Swipe right to add a task</p>
         {queue.map(o => <div key={o.id}>
@@ -238,7 +240,7 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
         {opportunity.source && /^https?:\/\//i.test(opportunity.source) ? <div className="radar-source-wrap"><a className="radar-source" href={opportunity.source} target="_blank" rel="noopener noreferrer">Go to source ↗</a></div> : <p className="radar-notice">Original source unavailable.</p>}
         {taskForm ?? <div className="radar-actions"><button className="radar-add" disabled={saving} onClick={() => begin(opportunity)}>+ Add task</button><button disabled={saving} onClick={() => decide(opportunity, 'later')}>Review later</button><button className="radar-dismiss" disabled={saving} onClick={() => decide(opportunity, 'dismissed')}>Not interested</button></div>}
       </article>}
-    </> : <div className="radar-empty"><h2>You're caught up.</h2><p>{dueSoon ? 'No deadlines in the next 10 days.' : 'New opportunities will appear here.'}</p></div>}
+    </> : <div className="radar-empty"><h2>You're caught up.</h2><p>{dueSoon ? `No deadlines in the next ${dueSoonDays} days.` : 'New opportunities will appear here.'}</p></div>}
     {last && <button className="radar-undo" disabled={saving} onClick={undo}>Undo last decision</button>}
   </section>;
 }

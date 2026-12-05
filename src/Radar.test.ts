@@ -12,11 +12,11 @@ const testOpportunities: Opportunity[] = [95, 90, 85, 80].map((portalFit, index)
 
 describe('career opportunity review queue', () => {
   const today = '2026-12-04';
-  it('shows open deadlines from today through ten days and puts deferred opportunities at the end', () => {
+  it('shows open deadlines from today through 30 days and puts deferred opportunities at the end', () => {
     const item = (id: string, deadline?: string) => ({ ...testOpportunities[0], id, deadline });
     const items = [
-      item('last-day', '2026-12-14'), item('today', today), item('past', '2026-12-03'),
-      item('too-late', '2026-12-15'), item('undated'), item('dismissed', today),
+      item('last-day', '2027-01-03'), item('today', today), item('past', '2026-12-03'),
+      item('too-late', '2027-01-04'), item('undated'), item('dismissed', today),
       { ...item('applied', today), sourceStage: 'Applied' }, item('deferred', '2026-12-07'),
     ];
     expect(dueSoonQueue(items, { dismissed: { status: 'dismissed' }, deferred: { status: 'later' } }, today).map(o => o.id))
