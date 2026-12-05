@@ -304,6 +304,7 @@ export default function App() {
   const [radarError, setRadarError] = useState('');
   const [radarLoading, setRadarLoading] = useState(false);
   const radarRequest = useRef(0);
+  const radarTaskReload = useRef(false);
   const radarKey = `align-radar-sample-v1-${session?.user.id ?? 'none'}`;
   useEffect(() => { radarRequest.current++; setRadarDecisions({}); setRadarItems([]); setRadarPreview(false); setRadarError(''); }, [radarKey]);
   const [domains, setDomains] = useState<Domain[]>(seedDomains);
@@ -371,9 +372,11 @@ export default function App() {
   // which would re-read stale data and clobber in-progress local edits — plus
   // `reloadKey` for the deliberate refetches below.
   useEffect(() => {
+    const keepRadarMounted = radarTaskReload.current && loadedForUser.current === session?.user.id;
+    radarTaskReload.current = false;
     loadedForUser.current = null;
     if (!session) { setDataLoaded(true); return; }
-    setDataLoaded(false);
+    if (!keepRadarMounted) setDataLoaded(false);
     let active = true;
     const userId = session.user.id;
     const timeout = setTimeout(() => {
@@ -669,8 +672,11 @@ export default function App() {
       return;
     }
     if (!session) return;
-    void supabase.from('career_opportunities').update({ decision: decision ?? null }).eq('id', id).eq('user_id', session.user.id).select('id').single().then(({ error }) => {
-      if (error) flash('Could not save decision', true); else void refreshRadar();
+    const userId = session.user.id;
+    void enqueueSync(`radar decision ${id}`, async () => {
+      const result = await supabase.from('career_opportunities').update({ decision: decision ?? null }).eq('id', id).eq('user_id', userId).select('id').single();
+      if (!result.error) void refreshRadar();
+      return result;
     });
   };
 
@@ -696,7 +702,10 @@ export default function App() {
           if (!radarGoals.some(g => g.id === goalId)) throw new Error('Choose an active Career goal');
           const { error } = await supabase.rpc('career_opportunity_add_task', { opportunity_id: o.id, target_goal_id: goalId, task_title: title, task_due_date: dueDate || null });
           if (error) { flash('Could not add task: ' + error.message, true); throw error; }
-          flash('Task added to Career'); void refreshRadar(); setReloadKey(k => k + 1);
+          flash('Task added to Career');
+          void refreshRadar();
+          radarTaskReload.current = true;
+          setReloadKey(k => k + 1);
         }} />}
         {tab === 'foundation' && (
           <Foundation

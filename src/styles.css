@@ -1568,8 +1568,19 @@ h1 {
 .radar-view button { flex: 1; padding: 9px 6px; font-size: 13px; color: var(--muted); border-radius: 8px; }
 .radar-view button.selected { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .radar-list { display: grid; gap: 10px; }
-.radar-list-row { display: flex; gap: 12px; justify-content: space-between; align-items: center; text-align: left; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
-.radar-list-row.swipeable { touch-action: pan-y pinch-zoom; }
+.radar-list-row { display: flex; width: 100%; gap: 12px; justify-content: space-between; align-items: center; text-align: left; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.radar-list-row.swipeable { touch-action: pan-y; touch-action: pan-y pinch-zoom; }
+.radar-swipe-hint { color: var(--muted); font-size: 12px; text-align: center; }
+.radar-swipe-row { position: relative; overflow: hidden; border-radius: 14px; }
+.radar-swipe-row[data-swipe="add"] { background: var(--accent); color: var(--bg); }
+.radar-swipe-row[data-swipe="remove"] { background: #b34343; color: #fff; }
+.radar-swipe-row[data-swipe]:not([data-swipe=""]) .radar-list-row { transform: translateX(var(--swipe-offset)); }
+.radar-swipe-labels { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-weight: 650; font-size: 13px; pointer-events: none; }
+.radar-swipe-row:not([data-swipe="add"]) .radar-swipe-labels span:first-child,
+.radar-swipe-row:not([data-swipe="remove"]) .radar-swipe-labels span:last-child { visibility: hidden; }
+.radar-list-row:focus-visible { outline-offset: -3px; }
+.radar-list-task { margin-top: 6px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; scroll-margin-bottom: 96px; }
+.radar-list-task .radar-form { margin-top: 0; }
 .radar-list-row strong { display: block; margin: 5px 0; font-size: 15px; }
 .radar-list-row small { color: var(--muted); font-size: 12px; }
 .radar-list-row small.radar-list-deadline { display: block; margin-top: 4px; }
@@ -1592,8 +1603,8 @@ h1 {
 .radar-actions, .radar-form { display: grid; gap: 10px; margin-top: 25px; }
 .radar-actions { grid-template-columns: 1fr 1fr; }
 .radar-actions .radar-add { grid-column: 1/-1; }
-.radar-card .radar-add { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 700; padding: 13px; }
-.radar-card .radar-add:disabled { opacity: .5; cursor: not-allowed; }
+.radar-screen .radar-add { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 700; padding: 13px; }
+.radar-screen .radar-add:disabled { opacity: .5; cursor: not-allowed; }
 .radar-dismiss { color: var(--muted); }
 .radar-form label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
 .radar-form input, .radar-form select { background: var(--bg); border: 1px solid var(--line); color: var(--text); padding: 10px; border-radius: 9px; font: inherit; font-size: 15px; width: 100%; }
