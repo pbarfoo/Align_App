@@ -123,11 +123,11 @@ function RadarListRow({ item, onOpen, onDismiss, onAdd, onStar, starDisabled }: 
   </div>;
 }
 
-export function Radar({ items, decisions, onDecision, goals, onAdd, loading, error, onRefresh, onStar }: {
+export function Radar({ items, decisions, onDecision, goals, onAdd, loading, error, onStar }: {
   items: Opportunity[]; decisions: Decisions; onDecision: (id: string, decision?: ReviewDecision) => Promise<boolean>;
   onStar: (id: string, starred: boolean) => Promise<void>;
   goals: Goal[]; onAdd: (o: Opportunity, goalId: string, title: string, dueDate: string) => Promise<void>;
-  loading: boolean; error: string; onRefresh: () => void;
+  loading: boolean; error: string;
 }) {
   const [filter, setFilter] = useState<'new' | 'due'>('new');
   const [view, setView] = useState<'card' | 'list'>('card');
@@ -213,7 +213,6 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
     <div className="radar-toolbar">
       <button aria-pressed={filter === 'new'} onClick={() => changeFilter('new')} disabled={saving}>New</button>
       <button aria-pressed={dueSoon} onClick={() => changeFilter('due')} disabled={saving}>Due soon</button>
-      <button onClick={() => { setLast(null); setForm(null); onRefresh(); }} disabled={loading || saving}>Refresh</button>
     </div>
     {error ? <p className="radar-notice" role="alert">{error}</p> : loading && items.length === 0 ? <p className="radar-notice">Loading opportunities…</p> : opportunity ? <>
       <div className="radar-progress">{queue.length} {dueSoon ? 'due in the next 10 days' : 'awaiting review'}</div>
