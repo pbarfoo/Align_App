@@ -1568,7 +1568,7 @@ h1 {
 .radar-view button { flex: 1; padding: 9px 6px; font-size: 13px; color: var(--muted); border-radius: 8px; }
 .radar-view button.selected { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .radar-list { display: grid; gap: 10px; }
-.radar-list-row { display: flex; width: 100%; gap: 12px; justify-content: space-between; align-items: center; text-align: left; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.radar-list-row { display: flex; width: 100%; gap: 12px; justify-content: space-between; align-items: center; text-align: left; padding: 16px 60px 16px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 .radar-list-row.swipeable { touch-action: pan-y; touch-action: pan-y pinch-zoom; }
 .radar-swipe-hint { color: var(--muted); font-size: 12px; text-align: center; }
 .radar-swipe-row { position: relative; overflow: hidden; border-radius: 14px; }
@@ -1584,7 +1584,15 @@ h1 {
 .radar-list-row strong { display: block; margin: 5px 0; font-size: 15px; }
 .radar-list-row small { color: var(--muted); font-size: 12px; }
 .radar-list-row small.radar-list-deadline { display: block; margin-top: 4px; }
-.radar-card-head { display: flex; justify-content: space-between; align-items: center; }
+.radar-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.radar-card-badges { display: flex; align-items: center; gap: 6px; }
+.radar-star { display: inline-grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 10px; color: var(--muted); font-size: 24px; line-height: 1; }
+.radar-star:hover { color: var(--accent); }
+.radar-star[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 0 12px var(--accent-soft); }
+.radar-star:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.radar-swipe-row > .radar-star { position: absolute; top: 8px; right: 8px; }
+.radar-swipe-row[data-swipe]:not([data-swipe=""]) > .radar-star { visibility: hidden; }
+.radar-card.starred, .radar-swipe-row.starred .radar-list-row { background: radial-gradient(ellipse at top right, var(--accent-soft), transparent 58%), var(--surface); }
 .radar-score, .radar-list-score { color: var(--accent); background: var(--accent-soft); padding: 7px 10px; border-radius: 10px; font-size: 19px; font-weight: 700; white-space: nowrap; }
 .radar-score small, .radar-list-score small { font-size: 10px; font-weight: 400; color: var(--muted); }
 .radar-timeline { margin: 16px 0; padding: 12px 0; border-top: 1px solid var(--line); font-size: 13px; }

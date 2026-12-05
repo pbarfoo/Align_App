@@ -661,7 +661,7 @@ export default function App() {
     if (request !== radarRequest.current) return;
     if (error) { setRadarError('Live feed is not connected yet.'); setRadarItems([]); }
     else {
-      setRadarItems((data ?? []).map(r => ({ id: r.id, title: r.title, organization: r.organization, category: r.category, description: r.description, deadline: r.deadline ?? undefined, source: r.source_url ?? undefined, suggestedGoalId: r.suggested_goal_id ?? undefined, assessment: r.assessment ?? undefined, timeline: Array.isArray(r.timeline) ? r.timeline.filter((t: any) => typeof t?.label === 'string' && typeof t?.date === 'string') : undefined, portalFit: r.portal_fit ?? undefined, sourceStage: r.source_stage ?? undefined, closingNote: r.closing_note ?? undefined })));
+      setRadarItems((data ?? []).map(r => ({ id: r.id, title: r.title, organization: r.organization, category: r.category, description: r.description, deadline: r.deadline ?? undefined, source: r.source_url ?? undefined, suggestedGoalId: r.suggested_goal_id ?? undefined, assessment: r.assessment ?? undefined, timeline: Array.isArray(r.timeline) ? r.timeline.filter((t: any) => typeof t?.label === 'string' && typeof t?.date === 'string') : undefined, portalFit: r.portal_fit ?? undefined, sourceStage: r.source_stage ?? undefined, closingNote: r.closing_note ?? undefined, starred: r.starred === true })));
       setRadarDecisions(Object.fromEntries((data ?? []).filter(r => r.decision).map(r =>
         [r.id, { status: r.decision, deferredAt: r.deferred_at ?? undefined }])));
     }
@@ -691,6 +691,19 @@ export default function App() {
     return saved;
   };
 
+  const starRadar = async (id: string, starred: boolean) => {
+    if (!session) return;
+    const userId = session.user.id;
+    try {
+      await enqueueSync(`radar star ${id}`, async () => {
+        const result = await supabase.from('career_opportunities')
+          .update({ starred }).eq('id', id).eq('user_id', userId).select('id').single();
+        if (!result.error && loadedForUser.current === userId) await refreshRadar();
+        return result;
+      });
+    } catch { flash('Could not save the Radar star. Try again.', true); }
+  };
+
   if (authLoading || !dataLoaded) {
     return (
       <div className="app-loading">
@@ -708,7 +721,7 @@ export default function App() {
   return (
     <div className="app">
       <main>
-        {tab === 'radar' && <Radar key={`${session.user.id}-${radarPreview}`} items={radarFeed} decisions={radarDecisions} onDecision={decideRadar} goals={radarGoals} preview={radarPreview} loading={radarLoading} error={radarError} onPreview={() => { radarRequest.current++; setRadarLoading(false); setRadarDecisions(radarPreview ? {} : readDecisions(radarKey)); setRadarPreview(v => !v); }} onRefresh={() => { if (radarPreview) { setRadarDecisions({}); try { localStorage.removeItem(radarKey); } catch {} } else void refreshRadar(); }} onAdd={async (o, goalId, title, dueDate) => {
+        {tab === 'radar' && <Radar key={`${session.user.id}-${radarPreview}`} items={radarFeed} decisions={radarDecisions} onDecision={decideRadar} onStar={starRadar} goals={radarGoals} preview={radarPreview} loading={radarLoading} error={radarError} onPreview={() => { radarRequest.current++; setRadarLoading(false); setRadarDecisions(radarPreview ? {} : readDecisions(radarKey)); setRadarPreview(v => !v); }} onRefresh={() => { if (radarPreview) { setRadarDecisions({}); try { localStorage.removeItem(radarKey); } catch {} } else void refreshRadar(); }} onAdd={async (o, goalId, title, dueDate) => {
           if (radarPreview) { await decideRadar(o.id, { status: 'added' }); flash('Task added (demo only)'); return; }
           if (!radarGoals.some(g => g.id === goalId)) throw new Error('Choose an active Career goal');
           const { error } = await supabase.rpc('career_opportunity_add_task', { opportunity_id: o.id, target_goal_id: goalId, task_title: title, task_due_date: dueDate || null });

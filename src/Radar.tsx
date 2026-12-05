@@ -10,6 +10,7 @@ export type Opportunity = {
   portalFit?: number;
   sourceStage?: string;
   closingNote?: string;
+  starred?: boolean;
 };
 export type Assessment = { goalFit: number; strategicValue: number; feasibility: number; timing: number };
 const scoreWeights = [['goalFit', 40], ['strategicValue', 25], ['feasibility', 20], ['timing', 15]] as const;
@@ -79,8 +80,18 @@ export function dueSoonQueue(items: Opportunity[], decisions: Decisions, today: 
     || (radarScore(b) ?? -1) - (radarScore(a) ?? -1));
 }
 
-function RadarListRow({ item, status, onOpen, onDismiss, onAdd }: {
+function RadarStar({ item, disabled, onToggle }: {
+  item: Opportunity; disabled: boolean; onToggle: () => void;
+}) {
+  return <button type="button" className="radar-star" aria-label={`Star ${item.title}`}
+    aria-pressed={Boolean(item.starred)} disabled={disabled} onClick={onToggle}>
+    <span aria-hidden="true">{item.starred ? '★' : '☆'}</span>
+  </button>;
+}
+
+function RadarListRow({ item, status, onOpen, onDismiss, onAdd, onStar, starDisabled }: {
   item: Opportunity; status?: string; onOpen: () => void; onDismiss?: () => void; onAdd?: () => void;
+  onStar: () => void; starDisabled: boolean;
 }) {
   const start = useRef<{ id: number; x: number; y: number } | null>(null);
   const swiped = useRef(false);
@@ -89,7 +100,7 @@ function RadarListRow({ item, status, onOpen, onDismiss, onAdd }: {
     row.current?.style.setProperty('--swipe-offset', `${dx}px`);
     if (row.current) row.current.dataset.swipe = dx < 0 ? 'remove' : dx > 0 ? 'add' : '';
   };
-  return <div className="radar-swipe-row" ref={row}>
+  return <div className={item.starred ? 'radar-swipe-row starred' : 'radar-swipe-row'} ref={row}>
     {onDismiss && <div className="radar-swipe-labels" aria-hidden="true"><span>Add task</span><span>Remove</span></div>}
     <button type="button" className={onDismiss ? 'radar-list-row swipeable' : 'radar-list-row'}
       onPointerDown={event => {
@@ -132,11 +143,13 @@ function RadarListRow({ item, status, onOpen, onDismiss, onAdd }: {
       </span>
       <span className="radar-list-score">{radarScore(item) ?? '—'}<small>/100</small></span>
     </button>
+    <RadarStar item={item} disabled={starDisabled} onToggle={onStar} />
   </div>;
 }
 
-export function Radar({ items, decisions, onDecision, goals, onAdd, preview, loading, error, onPreview, onRefresh }: {
+export function Radar({ items, decisions, onDecision, goals, onAdd, preview, loading, error, onPreview, onRefresh, onStar }: {
   items: Opportunity[]; decisions: Decisions; onDecision: (id: string, decision?: ReviewDecision) => Promise<boolean>;
+  onStar: (id: string, starred: boolean) => Promise<void>;
   goals: Goal[]; onAdd: (o: Opportunity, goalId: string, title: string, dueDate: string) => Promise<void>;
   preview: boolean; loading: boolean; error: string; onPreview: () => void; onRefresh: () => void;
 }) {
@@ -146,11 +159,23 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, preview, loa
   const [form, setForm] = useState<{ goal: string; title: string; date: string } | null>(null);
   const inlineTask = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
+  const [demoStars, setDemoStars] = useState<Record<string, boolean>>({});
+  const toggleStar = async (item: Opportunity) => {
+    if (saving || loading) return;
+    if (preview) {
+      setDemoStars(previous => ({ ...previous, [item.id]: !item.starred }));
+      return;
+    }
+    setSaving(true);
+    try { await onStar(item.id, !item.starred); }
+    finally { setSaving(false); }
+  };
   const [last, setLast] = useState<{ id: string; previous?: ReviewDecision } | null>(null);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const archive = filter === 'archive';
   const dueSoon = filter === 'due';
-  const queue = dueSoon ? dueSoonQueue(items, decisions, today) : reviewQueue(items, decisions, today, archive);
+  const feed = preview ? items.map(item => ({ ...item, starred: demoStars[item.id] })) : items;
+  const queue = dueSoon ? dueSoonQueue(feed, decisions, today) : reviewQueue(feed, decisions, today, archive);
   const opportunity = queue.find(o => o.id === selected) ?? queue[0];
   const formItem = form && opportunity?.id === selected ? opportunity : undefined;
   const formItemId = formItem?.id;
@@ -220,7 +245,7 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, preview, loa
       <button aria-pressed={filter === 'new'} onClick={() => changeFilter('new')} disabled={saving}>New</button>
       <button aria-pressed={dueSoon} onClick={() => changeFilter('due')} disabled={saving}>Due soon</button>
       <button aria-pressed={archive} onClick={() => changeFilter('archive')} disabled={saving}>Archive</button>
-      <button onClick={() => { setLast(null); setForm(null); onRefresh(); }} disabled={loading || saving}>{preview ? 'Reset demo' : 'Refresh'}</button>
+      <button onClick={() => { setLast(null); setForm(null); setDemoStars({}); onRefresh(); }} disabled={loading || saving}>{preview ? 'Reset demo' : 'Refresh'}</button>
     </div>
     {preview && <p className="radar-notice">Sample feed · decisions are simulated; no real tasks are created. <button onClick={onPreview}>Exit demo</button></p>}
     {error && !preview && <p className="radar-notice">{error} <button onClick={onPreview}>Try sample feed</button></p>}
@@ -233,12 +258,15 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, preview, loa
             onOpen={() => { if (!saving) { setSelected(o.id); setView('card'); setForm(null); } }}
             onDismiss={archive || saving ? undefined : () => decide(o, 'dismissed')}
             onAdd={archive || saving ? undefined : () => begin(o)}
+            onStar={() => toggleStar(o)} starDisabled={saving || loading}
           />
           {o.id === formItem?.id && <div className="radar-list-task" ref={inlineTask}>{taskForm}</div>}
         </div>)}
       </div> :
-      <article key={opportunity.id} className="radar-card">
-        <div className="radar-card-head"><div className="eyebrow">{opportunity.category}</div><span className="radar-score">{score ?? '—'}<small>/100</small></span></div><h2>{opportunity.title}</h2><p className="radar-org">{opportunity.organization}</p>
+      <article key={opportunity.id} className={opportunity.starred ? 'radar-card starred' : 'radar-card'}>
+        <div className="radar-card-head"><div className="eyebrow">{opportunity.category}</div><div className="radar-card-badges"><span className="radar-score">{score ?? '—'}<small>/100</small></span>
+          <RadarStar item={opportunity} disabled={saving || loading} onToggle={() => toggleStar(opportunity)} />
+        </div></div><h2>{opportunity.title}</h2><p className="radar-org">{opportunity.organization}</p>
         <p className="radar-description">{opportunity.description}</p>
         {timeline.length > 0 && <div className="radar-timeline"><strong>Timeline</strong>{timeline.map((t, i) => <div key={`${t.date}-${i}`}><span>{t.label}</span><time dateTime={t.date}>{formatDate(t.date)}</time></div>)}</div>}
         {opportunity.closingNote && <p className="radar-deadline">Portal timing: {opportunity.closingNote}</p>}
