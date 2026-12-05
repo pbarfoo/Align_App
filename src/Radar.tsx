@@ -25,7 +25,8 @@ export function radarScore(o?: Opportunity): number | undefined {
 function demoDate(days: number) { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); }
 function formatDate(date: string) { const d = new Date(`${date}T12:00:00`); return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' }); }
 export type Decision = 'later' | 'dismissed' | 'added';
-export type Decisions = Record<string, Decision>;
+export type ReviewDecision = { status: Decision; deferredAt?: number };
+export type Decisions = Record<string, ReviewDecision | undefined>;
 
 // Sample feed only: the preview never creates real tasks from fictitious listings.
 export const sampleOpportunities: Opportunity[] = [
@@ -36,18 +37,32 @@ export const sampleOpportunities: Opportunity[] = [
   { id: 'sample-5', title: 'Documentary filmmaker roundtable', organization: 'Industry networking', category: 'Connections', description: 'Meet filmmakers and researchers to compare how each would verify disputed footage.', source: 'https://docorg.ca/', assessment: { goalFit: 75, strategicValue: 80, feasibility: 90, timing: 65 }, timeline: [{ label: 'Roundtable', date: demoDate(50) }] },
 ];
 
-export function reviewQueue(items: Opportunity[], decisions: Decisions, later: boolean, today: string, archive = false): Opportunity[] {
+function deferOrder(a?: ReviewDecision, b?: ReviewDecision): number {
+  return (a?.status === 'later' ? a.deferredAt ?? 0 : -1)
+    - (b?.status === 'later' ? b.deferredAt ?? 0 : -1);
+}
+
+export function reviewQueue(items: Opportunity[], decisions: Decisions, today: string, archive = false): Opportunity[] {
   return items.filter(o => {
     const available = (!o.sourceStage || o.sourceStage === 'Researching') && (!o.deadline || o.deadline >= today);
-    const archived = !available || decisions[o.id] === 'dismissed' || decisions[o.id] === 'added';
-    return archive ? archived : available && (later ? decisions[o.id] === 'later' : !decisions[o.id]);
-  }).sort((a, b) => (radarScore(b) ?? -1) - (radarScore(a) ?? -1) || (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'));
+    const status = decisions[o.id]?.status;
+    const archived = !available || status === 'dismissed' || status === 'added';
+    return archived === archive;
+  }).sort((a, b) => (archive ? 0 : deferOrder(decisions[a.id], decisions[b.id]))
+    || (radarScore(b) ?? -1) - (radarScore(a) ?? -1)
+    || (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'));
 }
 
 export function readDecisions(key: string): Decisions {
   try {
-    const raw = JSON.parse(localStorage.getItem(key) ?? '{}');
-    return Object.fromEntries(Object.entries(raw ?? {}).filter(([, v]) => v === 'later' || v === 'dismissed' || v === 'added')) as Decisions;
+    const raw = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, Decision | ReviewDecision | null>;
+    const entries = Object.entries(raw ?? {}).flatMap(([id, value]) => {
+      const status = typeof value === 'string' ? value : value?.status;
+      if (status !== 'later' && status !== 'dismissed' && status !== 'added') return [];
+      const deferredAt = typeof value === 'object' ? value?.deferredAt : undefined;
+      return [[id, { status, deferredAt: Number.isFinite(deferredAt) ? deferredAt : undefined }]];
+    });
+    return Object.fromEntries(entries);
   } catch { return {}; }
 }
 
@@ -57,9 +72,11 @@ export function dueSoonQueue(items: Opportunity[], decisions: Decisions, today: 
   const lastDay = cutoff.toISOString().slice(0, 10);
   return items.filter(({ id, deadline, sourceStage }) =>
     (!sourceStage || sourceStage === 'Researching') &&
-    (!decisions[id] || decisions[id] === 'later') &&
+    (!decisions[id] || decisions[id]?.status === 'later') &&
     !!deadline && deadline >= today && deadline <= lastDay
-  ).sort((a, b) => a.deadline!.localeCompare(b.deadline!) || (radarScore(b) ?? -1) - (radarScore(a) ?? -1));
+  ).sort((a, b) => deferOrder(decisions[a.id], decisions[b.id])
+    || a.deadline!.localeCompare(b.deadline!)
+    || (radarScore(b) ?? -1) - (radarScore(a) ?? -1));
 }
 
 function RadarListRow({ item, status, onOpen, onDismiss, onAdd }: {
@@ -119,23 +136,21 @@ function RadarListRow({ item, status, onOpen, onDismiss, onAdd }: {
 }
 
 export function Radar({ items, decisions, onDecision, goals, onAdd, preview, loading, error, onPreview, onRefresh }: {
-  items: Opportunity[]; decisions: Decisions; onDecision: (id: string, decision?: Decision) => void;
+  items: Opportunity[]; decisions: Decisions; onDecision: (id: string, decision?: ReviewDecision) => Promise<boolean>;
   goals: Goal[]; onAdd: (o: Opportunity, goalId: string, title: string, dueDate: string) => Promise<void>;
   preview: boolean; loading: boolean; error: string; onPreview: () => void; onRefresh: () => void;
 }) {
-  const [filter, setFilter] = useState<'new' | 'later' | 'due' | 'archive'>('new');
+  const [filter, setFilter] = useState<'new' | 'due' | 'archive'>('new');
   const [view, setView] = useState<'card' | 'list'>('card');
   const [selected, setSelected] = useState<string | null>(null);
   const [form, setForm] = useState<{ goal: string; title: string; date: string } | null>(null);
   const inlineTask = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
-  const [last, setLast] = useState<{ id: string; previous?: Decision } | null>(null);
+  const [last, setLast] = useState<{ id: string; previous?: ReviewDecision } | null>(null);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const archive = filter === 'archive';
-  const later = filter === 'later';
   const dueSoon = filter === 'due';
-  const queue = dueSoon ? dueSoonQueue(items, decisions, today) : reviewQueue(items, decisions, later, today, archive);
-  const deferred = reviewQueue(items, decisions, true, today).length;
+  const queue = dueSoon ? dueSoonQueue(items, decisions, today) : reviewQueue(items, decisions, today, archive);
   const opportunity = queue.find(o => o.id === selected) ?? queue[0];
   const formItem = form && opportunity?.id === selected ? opportunity : undefined;
   const formItemId = formItem?.id;
@@ -150,11 +165,31 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, preview, loa
     setSelected(null);
     setForm(null);
   };
-  const decide = (item: Opportunity, decision: Decision) => {
-    setLast({ id: item.id, previous: decisions[item.id] });
-    onDecision(item.id, decision);
-    setSelected(null);
-    setForm(null);
+  const decide = async (item: Opportunity, status: Decision) => {
+    const previous = decisions[item.id];
+    const decision: ReviewDecision = { status };
+    if (status === 'later') {
+      const latest = Object.values(decisions).reduce((time, entry) => Math.max(time, entry?.deferredAt ?? 0), 0);
+      decision.deferredAt = Math.max(Date.now(), latest + 1);
+    }
+    setSaving(true);
+    try {
+      if (await onDecision(item.id, decision)) {
+        setLast({ id: item.id, previous });
+        setSelected(null);
+        setForm(null);
+      }
+    } finally { setSaving(false); }
+  };
+  const undo = async () => {
+    if (!last) return;
+    setSaving(true);
+    try {
+      if (await onDecision(last.id, last.previous)) {
+        setLast(null);
+        setForm(null);
+      }
+    } finally { setSaving(false); }
   };
   const begin = (item: Opportunity) => {
     setSelected(item.id);
@@ -182,20 +217,19 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, preview, loa
     <p className="lede">Discover opportunities aligned with your goals.</p>
     <div className="radar-view"><button className={view === 'card' ? 'selected' : ''} onClick={() => { setView('card'); setForm(null); }}>One at a time</button><button className={view === 'list' ? 'selected' : ''} onClick={() => { setView('list'); setForm(null); }}>List view</button></div>
     <div className="radar-toolbar">
-      <button aria-pressed={filter === 'new'} onClick={() => changeFilter('new')}>New</button>
-      <button aria-pressed={dueSoon} onClick={() => changeFilter('due')}>Due soon</button>
-      <button aria-pressed={later} onClick={() => changeFilter('later')}>Review later · {deferred}</button>
-      <button aria-pressed={archive} onClick={() => changeFilter('archive')}>Archive</button>
+      <button aria-pressed={filter === 'new'} onClick={() => changeFilter('new')} disabled={saving}>New</button>
+      <button aria-pressed={dueSoon} onClick={() => changeFilter('due')} disabled={saving}>Due soon</button>
+      <button aria-pressed={archive} onClick={() => changeFilter('archive')} disabled={saving}>Archive</button>
       <button onClick={() => { setLast(null); setForm(null); onRefresh(); }} disabled={loading || saving}>{preview ? 'Reset demo' : 'Refresh'}</button>
     </div>
     {preview && <p className="radar-notice">Sample feed · decisions are simulated; no real tasks are created. <button onClick={onPreview}>Exit demo</button></p>}
     {error && !preview && <p className="radar-notice">{error} <button onClick={onPreview}>Try sample feed</button></p>}
     {loading && !preview && items.length === 0 ? <p className="radar-notice">Loading opportunities…</p> : opportunity ? <>
-      <div className="radar-progress">{queue.length} {archive ? 'archived' : dueSoon ? 'due in the next 10 days' : later ? 'deferred' : 'awaiting review'}</div>
+      <div className="radar-progress">{queue.length} {archive ? 'archived' : dueSoon ? 'due in the next 10 days' : 'awaiting review'}</div>
       {view === 'list' ? <div className="radar-list">
         {!archive && <p className="radar-swipe-hint">Swipe left to remove · Swipe right to add a task</p>}
         {queue.map(o => <div key={o.id}>
-          <RadarListRow item={o} status={archive ? decisions[o.id] ?? o.sourceStage ?? 'Expired' : undefined}
+          <RadarListRow item={o} status={archive ? decisions[o.id]?.status ?? o.sourceStage ?? 'Expired' : undefined}
             onOpen={() => { if (!saving) { setSelected(o.id); setView('card'); setForm(null); } }}
             onDismiss={archive || saving ? undefined : () => decide(o, 'dismissed')}
             onAdd={archive || saving ? undefined : () => begin(o)}
@@ -208,11 +242,11 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, preview, loa
         <p className="radar-description">{opportunity.description}</p>
         {timeline.length > 0 && <div className="radar-timeline"><strong>Timeline</strong>{timeline.map((t, i) => <div key={`${t.date}-${i}`}><span>{t.label}</span><time dateTime={t.date}>{formatDate(t.date)}</time></div>)}</div>}
         {opportunity.closingNote && <p className="radar-deadline">Portal timing: {opportunity.closingNote}</p>}
-        {archive && <p className="radar-notice">Status: {decisions[opportunity.id] ?? opportunity.sourceStage ?? 'Expired'}</p>}
+        {archive && <p className="radar-notice">Status: {decisions[opportunity.id]?.status ?? opportunity.sourceStage ?? 'Expired'}</p>}
         {opportunity.source && /^https?:\/\//i.test(opportunity.source) ? <div className="radar-source-wrap"><a className="radar-source" href={opportunity.source} target="_blank" rel="noopener noreferrer">Go to source ↗</a>{preview && <small>Illustrative source · not an actual listing</small>}</div> : <p className="radar-notice">Original source unavailable.</p>}
-        {!archive && (taskForm ?? <div className="radar-actions"><button className="radar-add" onClick={() => begin(opportunity)}>+ Add task</button>{!decisions[opportunity.id] && <button onClick={() => decide(opportunity, 'later')}>Review later</button>}<button className="radar-dismiss" onClick={() => decide(opportunity, 'dismissed')}>Not interested</button></div>)}
+        {!archive && (taskForm ?? <div className="radar-actions"><button className="radar-add" disabled={saving} onClick={() => begin(opportunity)}>+ Add task</button><button disabled={saving} onClick={() => decide(opportunity, 'later')}>Review later</button><button className="radar-dismiss" disabled={saving} onClick={() => decide(opportunity, 'dismissed')}>Not interested</button></div>)}
       </article>}
-    </> : <div className="radar-empty"><h2>You're caught up.</h2><p>{dueSoon ? 'No deadlines in the next 10 days.' : later ? 'No deferred opportunities.' : 'New opportunities will appear here.'}</p>{!preview && <button onClick={onPreview}>Try sample feed</button>}</div>}
-    {last && <button className="radar-undo" onClick={() => { onDecision(last.id, last.previous); setLast(null); setForm(null); }}>Undo last decision</button>}
+    </> : <div className="radar-empty"><h2>You're caught up.</h2><p>{dueSoon ? 'No deadlines in the next 10 days.' : 'New opportunities will appear here.'}</p>{!preview && <button onClick={onPreview}>Try sample feed</button>}</div>}
+    {last && <button className="radar-undo" disabled={saving} onClick={undo}>Undo last decision</button>}
   </section>;
 }
