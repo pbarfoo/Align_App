@@ -157,17 +157,20 @@ function RadarListRow({ item, onOpen, onDismiss, onAdd, onStar, starDisabled }: 
     <button type="button" className={onDismiss ? 'radar-list-row swipeable' : 'radar-list-row'}
       onPointerDown={event => {
         swiped.current = false;
-        start.current = onDismiss && event.pointerType === 'touch' && event.isPrimary
+        start.current = onDismiss && event.button === 0 && event.isPrimary
           ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+        if (start.current) event.currentTarget.setPointerCapture(event.pointerId);
       }}
       onPointerMove={event => {
         const origin = start.current;
         if (!origin || origin.id !== event.pointerId) return;
         const dx = event.clientX - origin.x;
         const dy = event.clientY - origin.y;
+        if (Math.abs(dx) >= 12 && Math.abs(dx) >= 1.5 * Math.abs(dy)) swiped.current = true;
         shift(Math.abs(dx) >= 12 && Math.abs(dx) >= 1.5 * Math.abs(dy) ? Math.max(-110, Math.min(110, dx)) : 0);
       }}
       onPointerCancel={() => { start.current = null; shift(0); }}
+      onLostPointerCapture={() => { start.current = null; shift(0); }}
       onPointerUp={event => {
         const origin = start.current;
         start.current = null;
@@ -301,7 +304,7 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
     {error ? <p className="radar-notice" role="alert">{error}</p> : loading && items.length === 0 ? <p className="radar-notice">Loading opportunities…</p> : opportunity ? <>
       <div className="radar-progress">{queue.length} {dueSoon ? `due in the next ${dueSoonDays} days` : 'awaiting review'}</div>
       {view === 'list' ? <div className="radar-list">
-        <p className="radar-swipe-hint">Swipe left to remove · Swipe right to add a task</p>
+        <p className="radar-swipe-hint">Drag left to remove · Drag right to add a task</p>
         {queue.map(o => <div key={o.id}>
           <RadarListRow item={o}
             onOpen={() => { if (!saving) { setSelected(o.id); setView('card'); setForm(null); } }}
