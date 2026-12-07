@@ -270,7 +270,7 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
   };
   const begin = (item: Opportunity) => {
     setSelected(item.id);
-    setForm({ goal: goals.some(g => g.id === item.suggestedGoalId) ? item.suggestedGoalId! : '', title: `Pursue ${item.title}`, date: item.deadline ?? '' });
+    setForm({ goal: goals.some(g => g.id === item.suggestedGoalId) ? item.suggestedGoalId! : '', title: `Apply for ${item.title}`, date: item.deadline ?? '' });
   };
   const submit = async () => {
     if (!formItem || !form || !form.goal || !form.title.trim() || saving) return;
