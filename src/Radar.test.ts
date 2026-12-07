@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dueSoonQueue, reviewQueue, opportunityScore, radarScore, type Opportunity } from './Radar';
+import { dueSoonQueue, reviewQueue, opportunityScore, radarScore, radarCategoryOptions, filterRadarCategory, type Opportunity } from './Radar';
 
 const testOpportunities: Opportunity[] = [95, 90, 85, 80].map((portalFit, index) => ({
   id: `opportunity-${index}`,
@@ -56,5 +56,15 @@ describe('career opportunity review queue', () => {
     const expired = { ...testOpportunities[3], deadline: '2026-12-03' };
     expect(radarScore(open)).toBe(42);
     expect(reviewQueue([open, applied, closed, expired], {}, today)).toEqual([open]);
+  });
+});
+
+describe('opportunity type filter', () => {
+  it('counts types in the current queue and groups case variants', () => {
+    const items = [{ ...testOpportunities[0], category: 'Funding' }, { ...testOpportunities[1], category: ' funding ' }, { ...testOpportunities[2], category: 'Academic' }];
+    const queue = items.slice(1);
+    expect(radarCategoryOptions(items, queue)).toEqual([{ key: 'academic', label: 'Academic', count: 1 }, { key: 'funding', label: 'Funding', count: 1 }]);
+    expect(filterRadarCategory(queue, 'funding')).toEqual([items[1]]);
+    expect(filterRadarCategory(queue, null)).toEqual(queue);
   });
 });

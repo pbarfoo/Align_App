@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Goal } from './data';
+import { CalendarDatePicker } from './CalendarDatePicker';
 
 export type Opportunity = {
   id: string; title: string; organization: string; category: string;
@@ -41,6 +42,26 @@ export function reviewQueue(items: Opportunity[], decisions: Decisions, today: s
   }).sort((a, b) => deferOrder(decisions[a.id], decisions[b.id])
     || (radarScore(b) ?? -1) - (radarScore(a) ?? -1)
     || (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'));
+}
+
+const categoryLabel = (item: Opportunity) => item.category.trim() || 'Other';
+const categoryKey = (item: Opportunity) => categoryLabel(item).toLowerCase();
+
+export function radarCategoryOptions(items: Opportunity[], queue: Opportunity[]) {
+  const categories = new Map<string, { key: string; label: string; count: number }>();
+  for (const item of items) {
+    const key = categoryKey(item);
+    if (!categories.has(key)) categories.set(key, { key, label: categoryLabel(item), count: 0 });
+  }
+  for (const item of queue) {
+    const category = categories.get(categoryKey(item));
+    if (category) category.count++;
+  }
+  return [...categories.values()].sort((a, b) => a.label.localeCompare(b.label));
+}
+
+export function filterRadarCategory(items: Opportunity[], category: string | null) {
+  return category === null ? items : items.filter(item => categoryKey(item) === category);
 }
 
 const dueSoonDays = 30;
@@ -132,6 +153,7 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
   loading: boolean; error: string;
 }) {
   const [filter, setFilter] = useState<'new' | 'due'>('new');
+  const [category, setCategory] = useState<string | null>(null);
   const [view, setView] = useState<'card' | 'list'>('card');
   const [selected, setSelected] = useState<string | null>(null);
   const [form, setForm] = useState<{ goal: string; title: string; date: string } | null>(null);
@@ -146,7 +168,10 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
   const [last, setLast] = useState<{ id: string; previous?: ReviewDecision } | null>(null);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const dueSoon = filter === 'due';
-  const queue = dueSoon ? dueSoonQueue(items, decisions, today) : reviewQueue(items, decisions, today);
+  const statusQueue = dueSoon ? dueSoonQueue(items, decisions, today) : reviewQueue(items, decisions, today);
+  const categories = radarCategoryOptions(items, statusQueue);
+  const activeCategory = categories.some(c => c.key === category) ? category : null;
+  const queue = filterRadarCategory(statusQueue, activeCategory);
   const opportunity = queue.find(o => o.id === selected) ?? queue[0];
   const formItem = form && opportunity?.id === selected ? opportunity : undefined;
   const formItemId = formItem?.id;
@@ -205,7 +230,7 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
   const taskForm = form && formItem ? <div className="radar-form">
     <label>Goal or sub-goal<select value={form.goal} disabled={saving} onChange={e => setForm({ ...form, goal: e.target.value })}><option value="">Choose a Career goal</option>{goals.map(g => <option key={g.id} value={g.id}>{goalLabel(g)}</option>)}</select></label>
     <label>Task<input value={form.title} disabled={saving} onChange={e => setForm({ ...form, title: e.target.value })} /></label>
-    <label>Due date<input type="date" value={form.date} disabled={saving} onChange={e => setForm({ ...form, date: e.target.value })} /></label>
+    <CalendarDatePicker key={formItem.id} today={today} value={form.date} disabled={saving} onChange={date => setForm({ ...form, date })} />
     <button className="radar-add" disabled={saving || !form.goal || !form.title.trim()} onClick={submit}>{saving ? 'Adding…' : 'Confirm task'}</button><button disabled={saving} onClick={() => setForm(null)}>Cancel</button>
   </div> : null;
   return <section className="screen radar-screen">
@@ -216,6 +241,10 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
       <button aria-pressed={filter === 'new'} onClick={() => changeFilter('new')} disabled={saving}>New</button>
       <button aria-pressed={dueSoon} onClick={() => changeFilter('due')} disabled={saving}>Due soon</button>
     </div>
+    {categories.length > 0 && <div className="radar-categories" role="group" aria-label="Opportunity type">
+      <button type="button" aria-pressed={activeCategory === null} disabled={saving} onClick={() => { setCategory(null); setSelected(null); setForm(null); }}>All <span>{statusQueue.length}</span></button>
+      {categories.map(c => <button key={c.key} type="button" aria-pressed={activeCategory === c.key} disabled={saving} onClick={() => { setCategory(c.key); setSelected(null); setForm(null); }}>{c.label} <span>{c.count}</span></button>)}
+    </div>}
     {error ? <p className="radar-notice" role="alert">{error}</p> : loading && items.length === 0 ? <p className="radar-notice">Loading opportunities…</p> : opportunity ? <>
       <div className="radar-progress">{queue.length} {dueSoon ? `due in the next ${dueSoonDays} days` : 'awaiting review'}</div>
       {view === 'list' ? <div className="radar-list">
@@ -240,7 +269,7 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
         {opportunity.source && /^https?:\/\//i.test(opportunity.source) ? <div className="radar-source-wrap"><a className="radar-source" href={opportunity.source} target="_blank" rel="noopener noreferrer">Go to source ↗</a></div> : <p className="radar-notice">Original source unavailable.</p>}
         {taskForm ?? <div className="radar-actions"><button className="radar-add" disabled={saving} onClick={() => begin(opportunity)}>+ Add task</button><button disabled={saving} onClick={() => decide(opportunity, 'later')}>Review later</button><button className="radar-dismiss" disabled={saving} onClick={() => decide(opportunity, 'dismissed')}>Not interested</button></div>}
       </article>}
-    </> : <div className="radar-empty"><h2>You're caught up.</h2><p>{dueSoon ? `No deadlines in the next ${dueSoonDays} days.` : 'New opportunities will appear here.'}</p></div>}
+    </> : <div className="radar-empty"><h2>{activeCategory ? 'No matching opportunities.' : "You're caught up."}</h2><p>{activeCategory ? 'Choose another type or select All.' : dueSoon ? `No deadlines in the next ${dueSoonDays} days.` : 'New opportunities will appear here.'}</p></div>}
     {last && <button className="radar-undo" disabled={saving} onClick={undo}>Undo last decision</button>}
   </section>;
 }

@@ -3096,3 +3096,22 @@ h1 {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+
+.radar-categories { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+.radar-categories button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 18px; padding: 7px 11px; font-size: 12px; min-height: 34px; color: var(--muted); }
+.radar-categories button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.radar-categories button span { opacity: .8; font-variant-numeric: tabular-nums; }
+.calendar-date-picker { display: grid; gap: 4px; min-width: 0; }
+.radar-form .calendar-date-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; text-align: left; background: var(--surface-2); font-size: 15px; }
+.calendar-panel { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 8px; }
+.calendar-date-label { display: flex; align-items: center; gap: 8px; }
+.calendar-date-label svg { color: var(--accent); flex-shrink: 0; }
+.calendar-month-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.radar-form .calendar-month-nav button { min-width: 38px; min-height: 38px; padding: 0; font-size: 24px; }
+.calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
+.calendar-weekday { color: var(--muted); font-size: 12px; padding: 6px 0; }
+.radar-form .calendar-day { padding: 0; min-height: 40px; border: 1px solid transparent; border-radius: 8px; font-size: 14px; }
+.radar-form .calendar-day:hover, .radar-form .calendar-day[aria-current="date"] { border-color: var(--accent); }
+.radar-form .calendar-day[aria-pressed="true"] { background: var(--accent); color: var(--bg); font-weight: 700; }
+.calendar-shortcuts { display: flex; justify-content: space-between; gap: 8px; }
+.radar-form .calendar-shortcuts button { color: var(--accent); }
