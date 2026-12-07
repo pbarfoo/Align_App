@@ -44,6 +44,7 @@ interface ActionInput {
   specificDays?: number[];
   dueDate?: string;
   dueTime?: string;
+  note?: string;
 }
 
 /* ---- Supabase row mappers ---- */
@@ -111,7 +112,7 @@ function goalFromRow(row: Row): Goal {
   };
 }
 
-function habitToRow(h: Habit, userId: string): Row {
+export function habitToRow(h: Habit, userId: string): Row {
   const completions = Array.isArray(h.completions) ? h.completions : [];
   return {
     id: h.id, user_id: userId, goal_id: h.goalId,
@@ -120,6 +121,7 @@ function habitToRow(h: Habit, userId: string): Row {
     custom_interval: h.customInterval ?? null, custom_unit: h.customUnit ?? null,
     specific_days: h.specificDays ?? null,
     due_date: h.dueDate ?? null, due_time: h.dueTime ?? null,
+    note: h.note ?? null, source_ref: h.sourceRef ?? null,
     focus_date: h.focusDate ?? null,
     skipped_dates: h.skippedDates ?? null,
     completed: h.completed ?? null, completed_at: h.completedAt ?? null,
@@ -127,7 +129,7 @@ function habitToRow(h: Habit, userId: string): Row {
     completions,
   };
 }
-function habitFromRow(row: Row): Habit {
+export function habitFromRow(row: Row): Habit {
   const completions = Array.isArray(row.completions) ? row.completions : [];
   const h: Habit = {
     id: row.id, goalId: row.goal_id,
@@ -140,6 +142,8 @@ function habitFromRow(row: Row): Habit {
     specificDays: row.specific_days ?? undefined,
     dueDate: row.due_date ?? undefined,
     dueTime: row.due_time ?? undefined,
+    note: row.note ?? undefined,
+    sourceRef: row.source_ref ?? undefined,
     focusDate: row.focus_date ?? undefined,
     skippedDates: row.skipped_dates ?? undefined,
     completed: row.kind === 'task' ? !!row.completed : row.completed ?? undefined,
@@ -1597,6 +1601,7 @@ function Align({
         : {
             dueDate: input.dueDate || undefined,
             dueTime: input.dueTime || undefined,
+            note: input.note || undefined,
           }),
     }]);
     setAddingFor(null);
@@ -1949,6 +1954,7 @@ function Align({
                           style={{ cursor: 'text' }}
                         >{h.title}</span>
                       </div>
+                      <TaskNotes note={h.note} />
                       <div className="node-foot">
                         <span className="goal-date">
                           {h.kind === 'task' ? getTaskCountdown(h) : getRecurrenceString(h)}
@@ -2209,6 +2215,7 @@ function ShortWithActions({
                   {h.title}
                 </span>
               </div>
+              <TaskNotes note={h.note} />
               <div className="node-foot">
                 <span className="goal-date">
                   {h.kind === 'task'
@@ -2284,6 +2291,16 @@ function ShortWithActions({
   );
 }
 
+function TaskNotes({ note }: { note?: string }) {
+  if (!note) return null;
+  return <details className="task-notes" onClick={e => e.stopPropagation()}>
+    <summary>Notes</summary>
+    <div className="task-notes-content">{note.split(/(https?:\/\/[^\s<>]+)/g).map((part, i) =>
+      /^https?:\/\//.test(part) ? <a key={i} href={part} target="_blank" rel="noopener noreferrer">{part}</a> : <React.Fragment key={i}>{part}</React.Fragment>
+    )}</div>
+  </details>;
+}
+
 function AddActionForm({
   goalId,
   onAdd,
@@ -2308,6 +2325,7 @@ function AddActionForm({
   const [startDate, setStartDate] = useState(initial?.startDate ?? '');
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? '');
   const [dueTime, setDueTime] = useState(initial?.dueTime ?? '');
+  const [note, setNote] = useState(initial?.note ?? '');
   // Weekly habits are keyed to a day of the week, not an arbitrary calendar
   // date — seed it from an existing weekly habit's start date, else today.
   const [weekday, setWeekday] = useState<number>(
@@ -2346,7 +2364,7 @@ function AddActionForm({
           dueDate: undefined, dueTime: undefined, startDate: resolvedStartDate });
       } else {
         onSave({ title: title.trim(), kind, dueDate: dueDate || undefined,
-          dueTime: dueTime || undefined, recurrence: undefined, startDate: undefined });
+          dueTime: dueTime || undefined, note: note.trim() || undefined, recurrence: undefined, startDate: undefined });
       }
     } else if (onAdd) {
       if (kind === 'habit') {
@@ -2355,7 +2373,7 @@ function AddActionForm({
           specificDays: recurrence === 'specific-days' ? specificDays : undefined,
           startDate: resolvedStartDate });
       } else {
-        onAdd(goalId, title, 'task', { dueDate, dueTime });
+        onAdd(goalId, title, 'task', { dueDate, dueTime, note: note.trim() || undefined });
       }
     }
   };
@@ -2469,6 +2487,10 @@ function AddActionForm({
         </div>
       )}
 
+      {kind === 'task' && <label className="task-note-field">
+        Notes
+        <textarea rows={note ? 6 : 3} value={note} onChange={e => setNote(e.target.value)} placeholder="Context, links, or application requirements (optional)" />
+      </label>}
       <div className="add-actions">
         <button className="mini-primary" onClick={submit}>
           {onSave ? 'Save' : 'Add'}
@@ -3255,6 +3277,7 @@ function Today({
               {h.title}
             </span>
           </div>
+          <TaskNotes note={h.note} />
           <div className="habit-meta">
             <b>{lineage(h.goalId)}</b>
             {gh && (
@@ -3472,6 +3495,7 @@ function Today({
                         {task.title}
                       </span>
                     </div>
+                    <TaskNotes note={task.note} />
                     <div className="habit-meta">
                       <b>{lineage(task.goalId)}</b>
                       &nbsp;·&nbsp;

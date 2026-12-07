@@ -117,6 +117,10 @@ export interface Habit {
   /** task only */
   dueDate?: string;
   dueTime?: string;
+  /** Optional task context, including a snapshot of Radar opportunity details. */
+  note?: string;
+  /** Stable reference to the originating opportunity or Portal record. */
+  sourceRef?: string;
   /** task only: permanently marked done */
   completed?: boolean;
   /** unix ms of last time this habit/task was checked off */

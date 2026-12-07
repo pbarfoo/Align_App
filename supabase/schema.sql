@@ -80,6 +80,7 @@ create table if not exists public.habits (
   custom_unit text,
   due_date text,                  -- YYYY-MM-DD
   due_time text,
+  note text,
   focus_date text,                -- YYYY-MM-DD
   skipped_dates text[],
   specific_days int[],

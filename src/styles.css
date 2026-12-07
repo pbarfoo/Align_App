@@ -454,7 +454,8 @@ h1 {
 }
 
 .add-form input,
-.add-form select {
+.add-form select,
+.add-form textarea {
   width: 100%;
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -470,9 +471,17 @@ h1 {
 }
 
 .add-form input:focus,
-.add-form select:focus {
+.add-form select:focus,
+.add-form textarea:focus {
   outline: 1px solid var(--accent);
 }
+
+.task-note-field { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 12px; }
+.task-note-field textarea { resize: vertical; line-height: 1.5; }
+.task-notes { margin: 5px 0; font-size: 12px; color: var(--muted); min-width: 0; }
+.task-notes summary { cursor: pointer; color: var(--accent); width: fit-content; }
+.task-notes-content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; padding: 8px 0; color: var(--text); }
+.task-notes-content a { color: var(--accent); text-decoration: underline; }
 
 .seg {
   display: flex;
