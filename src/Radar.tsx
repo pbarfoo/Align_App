@@ -107,11 +107,17 @@ export function radarSwipeDecision(dx: number, dy: number): 'later' | 'dismissed
 function SwipeCard({ children, starred, onLater, onDismiss }: { children: ReactNode; starred?: boolean; onLater?: () => void; onDismiss?: () => void }) {
   const origin = useRef<{ id: number; x: number; y: number } | null>(null);
   const [offset, setOffset] = useState(0);
-  const enabled = !!onLater && !!onDismiss;
+  const enabled = !!onLater || !!onDismiss;
   const reset = () => { origin.current = null; setOffset(0); };
   return <div className="radar-card-swipe" data-direction={offset < 0 ? 'left' : offset > 0 ? 'right' : undefined}>
     <div className="radar-card-swipe-labels" aria-hidden="true"><span>Review later</span><span>Not interested</span></div>
     <article className={`radar-card${starred ? ' starred' : ''}${enabled ? ' swipeable-card' : ''}`} style={{ transform: `translateX(${offset}px)` }}
+      tabIndex={enabled ? 0 : undefined} aria-label={enabled ? 'Opportunity card. Left arrow: Not interested. Right arrow: Review later.' : undefined}
+      onKeyDown={event => {
+        if (event.target !== event.currentTarget || !enabled) return;
+        const action = event.key === 'ArrowLeft' ? onDismiss : event.key === 'ArrowRight' ? onLater : undefined;
+        if (action) { event.preventDefault(); action(); }
+      }}
       onPointerDown={event => {
         if (!enabled || !event.isPrimary || event.button !== 0 || (event.target as HTMLElement).closest('button,a,input,select,textarea,label,[role="button"]')) return;
         origin.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -121,7 +127,7 @@ function SwipeCard({ children, starred, onLater, onDismiss }: { children: ReactN
         const start = origin.current;
         if (!start || start.id !== event.pointerId) return;
         const dx = event.clientX - start.x, dy = event.clientY - start.y;
-        setOffset(Math.abs(dx) >= 12 && Math.abs(dx) >= 1.5 * Math.abs(dy) ? Math.max(-150, Math.min(150, dx)) : 0);
+        setOffset((dx < 0 ? onDismiss : onLater) && Math.abs(dx) >= 12 && Math.abs(dx) >= 1.5 * Math.abs(dy) ? Math.max(-150, Math.min(150, dx)) : 0);
       }}
       onPointerCancel={reset} onLostPointerCapture={reset}
       onPointerUp={event => {
@@ -314,7 +320,7 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
         {timeline.length > 0 && <div className="radar-timeline"><strong>Timeline</strong>{timeline.map((t, i) => <div key={`${t.date}-${i}`}><span>{t.label}</span><time dateTime={t.date}>{formatDate(t.date)}</time></div>)}</div>}
         {opportunity.closingNote && <p className="radar-deadline">Portal timing: {opportunity.closingNote}</p>}
         {opportunity.source && /^https?:\/\//i.test(opportunity.source) ? <div className="radar-source-wrap"><a className="radar-source" href={opportunity.source} target="_blank" rel="noopener noreferrer">Go to source ↗</a></div> : <p className="radar-notice">Original source unavailable.</p>}
-        {taskForm ?? <div className="radar-actions"><button className="radar-add" disabled={saving} onClick={() => begin(opportunity)}>+ Add task</button><button disabled={saving} onClick={() => decide(opportunity, 'later')}>Review later</button><button className="radar-dismiss" disabled={saving} onClick={() => decide(opportunity, 'dismissed')}>Not interested</button></div>}
+        {taskForm ?? <div className="radar-actions"><button className="radar-add" disabled={saving} onClick={() => begin(opportunity)}>+ Add task</button></div>}
       {!formItem && <p className="radar-swipe-hint">← Not interested · Review later →</p>}
       </SwipeCard>}
     </> : <div className="radar-empty"><h2>{activeCategory ? 'No matching opportunities.' : "You're caught up."}</h2><p>{activeCategory ? 'Choose another type or select All.' : dueSoon ? `No deadlines in the next ${dueSoonDays} days.` : 'New opportunities will appear here.'}</p></div>}
