@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Goal } from './data';
 import { CalendarDatePicker } from './CalendarDatePicker';
 
@@ -44,20 +44,32 @@ export function reviewQueue(items: Opportunity[], decisions: Decisions, today: s
     || (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'));
 }
 
-const categoryLabel = (item: Opportunity) => item.category.trim() || 'Other';
-const categoryKey = (item: Opportunity) => categoryLabel(item).toLowerCase();
+const radarGroups = [
+  ['jobs', 'Jobs'],
+  ['teaching', 'Teaching'],
+  ['funding', 'Funding'],
+  ['academic', 'Conferences & calls'],
+  ['film', 'Festivals & labs'],
+  ['connections', 'Networking'],
+  ['other', 'Other'],
+] as const;
+
+function categoryKey(item: Opportunity): typeof radarGroups[number][0] {
+  const category = item.category.trim().toLowerCase();
+  if (/^teaching\b/.test(category)) return 'teaching';
+  if (/^job\b|^employment\b/.test(category)) return 'jobs';
+  if (/funding|grant|scholarship|award|credits|in-kind|travel & pd/.test(category)) return 'funding';
+  if (/academic|conference|call for proposals/.test(category)) return 'academic';
+  if (/festival|film lab/.test(category)) return 'film';
+  if (/networking|connection|partnership/.test(category)) return 'connections';
+  return 'other';
+}
 
 export function radarCategoryOptions(items: Opportunity[], queue: Opportunity[]) {
-  const categories = new Map<string, { key: string; label: string; count: number }>();
-  for (const item of items) {
-    const key = categoryKey(item);
-    if (!categories.has(key)) categories.set(key, { key, label: categoryLabel(item), count: 0 });
-  }
-  for (const item of queue) {
-    const category = categories.get(categoryKey(item));
-    if (category) category.count++;
-  }
-  return [...categories.values()].sort((a, b) => a.label.localeCompare(b.label));
+  const available = new Set(items.map(categoryKey));
+  return radarGroups.filter(([key]) => available.has(key)).map(([key, label]) => ({
+    key, label, count: queue.filter(item => categoryKey(item) === key).length,
+  }));
 }
 
 export function filterRadarCategory(items: Opportunity[], category: string | null) {
@@ -86,6 +98,41 @@ function RadarStar({ item, disabled, onToggle }: {
     aria-pressed={Boolean(item.starred)} disabled={disabled} onClick={onToggle}>
     <span aria-hidden="true">{item.starred ? '★' : '☆'}</span>
   </button>;
+}
+
+export function radarSwipeDecision(dx: number, dy: number): 'later' | 'dismissed' | undefined {
+  return Math.abs(dx) >= 72 && Math.abs(dx) >= 1.5 * Math.abs(dy) ? (dx < 0 ? 'dismissed' : 'later') : undefined;
+}
+
+function SwipeCard({ children, starred, onLater, onDismiss }: { children: ReactNode; starred?: boolean; onLater?: () => void; onDismiss?: () => void }) {
+  const origin = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [offset, setOffset] = useState(0);
+  const enabled = !!onLater && !!onDismiss;
+  const reset = () => { origin.current = null; setOffset(0); };
+  return <div className="radar-card-swipe" data-direction={offset < 0 ? 'left' : offset > 0 ? 'right' : undefined}>
+    <div className="radar-card-swipe-labels" aria-hidden="true"><span>Review later</span><span>Not interested</span></div>
+    <article className={`radar-card${starred ? ' starred' : ''}${enabled ? ' swipeable-card' : ''}`} style={{ transform: `translateX(${offset}px)` }}
+      onPointerDown={event => {
+        if (!enabled || !event.isPrimary || event.button !== 0 || (event.target as HTMLElement).closest('button,a,input,select,textarea,label,[role="button"]')) return;
+        origin.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={event => {
+        const start = origin.current;
+        if (!start || start.id !== event.pointerId) return;
+        const dx = event.clientX - start.x, dy = event.clientY - start.y;
+        setOffset(Math.abs(dx) >= 12 && Math.abs(dx) >= 1.5 * Math.abs(dy) ? Math.max(-150, Math.min(150, dx)) : 0);
+      }}
+      onPointerCancel={reset} onLostPointerCapture={reset}
+      onPointerUp={event => {
+        const start = origin.current;
+        reset();
+        if (!enabled || !start || start.id !== event.pointerId) return;
+        const decision = radarSwipeDecision(event.clientX - start.x, event.clientY - start.y);
+        if (decision === 'later') onLater?.();
+        if (decision === 'dismissed') onDismiss?.();
+      }}>{children}</article>
+  </div>;
 }
 
 function RadarListRow({ item, onOpen, onDismiss, onAdd, onStar, starDisabled }: {
@@ -243,7 +290,7 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
     </div>
     {categories.length > 0 && <div className="radar-categories" role="group" aria-label="Opportunity type">
       <button type="button" aria-pressed={activeCategory === null} disabled={saving} onClick={() => { setCategory(null); setSelected(null); setForm(null); }}>All <span>{statusQueue.length}</span></button>
-      {categories.map(c => <button key={c.key} type="button" aria-pressed={activeCategory === c.key} disabled={saving} onClick={() => { setCategory(c.key); setSelected(null); setForm(null); }}>{c.label} <span>{c.count}</span></button>)}
+      {categories.filter(c => c.count > 0 || activeCategory === c.key).map(c => <button key={c.key} type="button" aria-pressed={activeCategory === c.key} disabled={saving} onClick={() => { setCategory(c.key); setSelected(null); setForm(null); }}>{c.label} <span>{c.count}</span></button>)}
     </div>}
     {error ? <p className="radar-notice" role="alert">{error}</p> : loading && items.length === 0 ? <p className="radar-notice">Loading opportunities…</p> : opportunity ? <>
       <div className="radar-progress">{queue.length} {dueSoon ? `due in the next ${dueSoonDays} days` : 'awaiting review'}</div>
@@ -259,7 +306,7 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
           {o.id === formItem?.id && <div className="radar-list-task" ref={inlineTask}>{taskForm}</div>}
         </div>)}
       </div> :
-      <article key={opportunity.id} className={opportunity.starred ? 'radar-card starred' : 'radar-card'}>
+      <SwipeCard key={opportunity.id} starred={opportunity.starred} onLater={!saving && !loading && !formItem ? () => decide(opportunity, 'later') : undefined} onDismiss={!saving && !loading && !formItem ? () => decide(opportunity, 'dismissed') : undefined}>
         <div className="radar-card-head"><div className="eyebrow">{opportunity.category}</div><div className="radar-card-badges"><span className="radar-score">{score ?? '—'}<small>/100</small></span>
           <RadarStar item={opportunity} disabled={saving || loading} onToggle={() => toggleStar(opportunity)} />
         </div></div><h2>{opportunity.title}</h2><p className="radar-org">{opportunity.organization}</p>
@@ -268,7 +315,8 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
         {opportunity.closingNote && <p className="radar-deadline">Portal timing: {opportunity.closingNote}</p>}
         {opportunity.source && /^https?:\/\//i.test(opportunity.source) ? <div className="radar-source-wrap"><a className="radar-source" href={opportunity.source} target="_blank" rel="noopener noreferrer">Go to source ↗</a></div> : <p className="radar-notice">Original source unavailable.</p>}
         {taskForm ?? <div className="radar-actions"><button className="radar-add" disabled={saving} onClick={() => begin(opportunity)}>+ Add task</button><button disabled={saving} onClick={() => decide(opportunity, 'later')}>Review later</button><button className="radar-dismiss" disabled={saving} onClick={() => decide(opportunity, 'dismissed')}>Not interested</button></div>}
-      </article>}
+      {!formItem && <p className="radar-swipe-hint">← Not interested · Review later →</p>}
+      </SwipeCard>}
     </> : <div className="radar-empty"><h2>{activeCategory ? 'No matching opportunities.' : "You're caught up."}</h2><p>{activeCategory ? 'Choose another type or select All.' : dueSoon ? `No deadlines in the next ${dueSoonDays} days.` : 'New opportunities will appear here.'}</p></div>}
     {last && <button className="radar-undo" disabled={saving} onClick={undo}>Undo last decision</button>}
   </section>;
