@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dueSoonQueue, reviewQueue, opportunityScore, radarScore, radarCategoryOptions, filterRadarCategory, type Opportunity } from './Radar';
+import { dueSoonQueue, reviewQueue, opportunityScore, radarScore, radarCategoryOptions, filterRadarCategory, radarSwipeDecision, type Opportunity } from './Radar';
 
 const testOpportunities: Opportunity[] = [95, 90, 85, 80].map((portalFit, index) => ({
   id: `opportunity-${index}`,
@@ -63,8 +63,22 @@ describe('opportunity type filter', () => {
   it('counts types in the current queue and groups case variants', () => {
     const items = [{ ...testOpportunities[0], category: 'Funding' }, { ...testOpportunities[1], category: ' funding ' }, { ...testOpportunities[2], category: 'Academic' }];
     const queue = items.slice(1);
-    expect(radarCategoryOptions(items, queue)).toEqual([{ key: 'academic', label: 'Academic', count: 1 }, { key: 'funding', label: 'Funding', count: 1 }]);
+    expect(radarCategoryOptions(items, queue)).toEqual([{ key: 'funding', label: 'Funding', count: 1 }, { key: 'academic', label: 'Conferences & calls', count: 1 }]);
     expect(filterRadarCategory(queue, 'funding')).toEqual([items[1]]);
     expect(filterRadarCategory(queue, null)).toEqual(queue);
+  });
+});
+
+describe('card swipes and simplified categories', () => {
+  it('defers to the right, dismisses to the left, and ignores small or vertical drags', () => {
+    expect(radarSwipeDecision(90, 10)).toBe('later');
+    expect(radarSwipeDecision(-90, 10)).toBe('dismissed');
+    expect(radarSwipeDecision(60, 0)).toBeUndefined();
+    expect(radarSwipeDecision(90, 80)).toBeUndefined();
+  });
+  it('groups detailed live categories without changing opportunities', () => {
+    const items = ['Job · Clinical digital learning', 'Job · Documentary post-production', 'Teaching watchlist', 'Grant / funding', 'Award / scholarship', 'Call for proposals', 'Festival / submission', 'Film lab', 'Partnership / client route', 'Community program'].map((category, i) => ({ ...testOpportunities[0], id: String(i), category }));
+    expect(radarCategoryOptions(items, items).map(({ key, count }) => [key, count])).toEqual([['jobs', 2], ['teaching', 1], ['funding', 2], ['academic', 1], ['film', 2], ['connections', 1], ['other', 1]]);
+    expect(filterRadarCategory(items, 'jobs')).toEqual(items.slice(0, 2));
   });
 });
