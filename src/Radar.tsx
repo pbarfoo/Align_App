@@ -110,9 +110,9 @@ function SwipeCard({ children, starred, onLater, onDismiss }: { children: ReactN
   const enabled = !!onLater || !!onDismiss;
   const reset = () => { origin.current = null; setOffset(0); };
   return <div className="radar-card-swipe" data-direction={offset < 0 ? 'left' : offset > 0 ? 'right' : undefined}>
-    <div className="radar-card-swipe-labels" aria-hidden="true"><span>Review later</span><span>Not interested</span></div>
+    <div className="radar-card-swipe-labels" aria-hidden="true"><span>Review later</span><span>Remove</span></div>
     <article className={`radar-card${starred ? ' starred' : ''}${enabled ? ' swipeable-card' : ''}`} style={{ transform: `translateX(${offset}px)` }}
-      tabIndex={enabled ? 0 : undefined} aria-label={enabled ? 'Opportunity card. Left arrow: Not interested. Right arrow: Review later.' : undefined}
+      tabIndex={enabled ? 0 : undefined} aria-label={enabled ? 'Opportunity card. Left arrow: Remove. Right arrow: Review later.' : undefined}
       onKeyDown={event => {
         if (event.target !== event.currentTarget || !enabled) return;
         const action = event.key === 'ArrowLeft' ? onDismiss : event.key === 'ArrowRight' ? onLater : undefined;
@@ -202,9 +202,10 @@ function RadarListRow({ item, onOpen, onDismiss, onAdd, onStar, starDisabled }: 
   </div>;
 }
 
-export function Radar({ items, decisions, onDecision, goals, onAdd, loading, error, onStar }: {
+export function Radar({ items, decisions, onDecision, onRemove, goals, onAdd, loading, error, onStar }: {
   items: Opportunity[]; decisions: Decisions; onDecision: (id: string, decision?: ReviewDecision) => Promise<boolean>;
   onStar: (id: string, starred: boolean) => Promise<void>;
+  onRemove: (id: string) => Promise<void>;
   goals: Goal[]; onAdd: (o: Opportunity, goalId: string, title: string, dueDate: string) => Promise<void>;
   loading: boolean; error: string;
 }) {
@@ -268,6 +269,17 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
       }
     } finally { setSaving(false); }
   };
+  const remove = async (item: Opportunity) => {
+    if (saving || !window.confirm(`Remove “${item.title}” from Radar? A future search can add it again.`)) return;
+    setSaving(true);
+    try {
+      await onRemove(item.id);
+      setLast(null);
+      setSelected(null);
+      setForm(null);
+    } catch { /* Parent reports the failure. */ }
+    finally { setSaving(false); }
+  };
   const begin = (item: Opportunity) => {
     setSelected(item.id);
     setForm({ goal: goals.some(g => g.id === item.suggestedGoalId) ? item.suggestedGoalId! : '', title: `Apply for ${item.title}`, date: item.deadline ?? '' });
@@ -308,14 +320,14 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
         {queue.map(o => <div key={o.id}>
           <RadarListRow item={o}
             onOpen={() => { if (!saving) { setSelected(o.id); setView('card'); setForm(null); } }}
-            onDismiss={saving ? undefined : () => decide(o, 'dismissed')}
+            onDismiss={saving ? undefined : () => void remove(o)}
             onAdd={saving ? undefined : () => begin(o)}
             onStar={() => toggleStar(o)} starDisabled={saving || loading}
           />
           {o.id === formItem?.id && <div className="radar-list-task" ref={inlineTask}>{taskForm}</div>}
         </div>)}
       </div> :
-      <SwipeCard key={opportunity.id} starred={opportunity.starred} onLater={!saving && !loading && !formItem ? () => decide(opportunity, 'later') : undefined} onDismiss={!saving && !loading && !formItem ? () => decide(opportunity, 'dismissed') : undefined}>
+      <SwipeCard key={opportunity.id} starred={opportunity.starred} onLater={!saving && !loading && !formItem ? () => decide(opportunity, 'later') : undefined} onDismiss={!saving && !loading && !formItem ? () => void remove(opportunity) : undefined}>
         <div className="radar-card-head"><div className="eyebrow">{opportunity.category}</div><div className="radar-card-badges"><span className="radar-score">{score ?? '—'}<small>/100</small></span>
           <RadarStar item={opportunity} disabled={saving || loading} onToggle={() => toggleStar(opportunity)} />
         </div></div><h2>{opportunity.title}</h2><p className="radar-org">{opportunity.organization}</p>
@@ -324,7 +336,7 @@ export function Radar({ items, decisions, onDecision, goals, onAdd, loading, err
         {opportunity.closingNote && <p className="radar-deadline">Portal timing: {opportunity.closingNote}</p>}
         {opportunity.source && /^https?:\/\//i.test(opportunity.source) ? <div className="radar-source-wrap"><a className="radar-source" href={opportunity.source} target="_blank" rel="noopener noreferrer">Go to source ↗</a></div> : <p className="radar-notice">Original source unavailable.</p>}
         {taskForm ?? <div className="radar-actions"><button className="radar-add" disabled={saving} onClick={() => begin(opportunity)}>+ Add task</button></div>}
-      {!formItem && <p className="radar-swipe-hint">← Not interested · Review later →</p>}
+      {!formItem && <div className="radar-actions"><button disabled={saving || loading} onClick={() => void remove(opportunity)}>← Remove</button><button disabled={saving || loading} onClick={() => decide(opportunity, 'later')}>Review later →</button></div>}
       </SwipeCard>}
     </> : <div className="radar-empty"><h2>{activeCategory ? 'No matching opportunities.' : "You're caught up."}</h2><p>{activeCategory ? 'Choose another type or select All.' : dueSoon ? `No deadlines in the next ${dueSoonDays} days.` : 'New opportunities will appear here.'}</p></div>}
     {last && <button className="radar-undo" disabled={saving} onClick={undo}>Undo last decision</button>}

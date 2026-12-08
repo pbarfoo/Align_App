@@ -719,7 +719,13 @@ export default function App() {
     <div className="app">
       <main>
         {tab === 'radar' && <Radar key={session.user.id} items={radarItems} decisions={radarDecisions}
-          onDecision={decideRadar} onStar={starRadar} goals={radarGoals} loading={radarLoading} error={radarError}
+          onDecision={decideRadar} onRemove={async id => {
+          const { error } = await supabase.from('career_opportunities').delete()
+            .eq('user_id', session.user.id).eq('id', id).select('id').single();
+          if (error) { flash('Could not remove opportunity: ' + error.message, true); throw error; }
+          setRadarItems(items => items.filter(item => item.id !== id));
+          await refreshRadar();
+        }} onStar={starRadar} goals={radarGoals} loading={radarLoading} error={radarError}
           onAdd={async (o, goalId, title, dueDate) => {
           if (!radarGoals.some(g => g.id === goalId)) throw new Error('Choose an active Career goal');
           const { error } = await supabase.rpc('career_opportunity_add_task', { opportunity_id: o.id, target_goal_id: goalId, task_title: title, task_due_date: dueDate || null });
