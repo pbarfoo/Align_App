@@ -2969,11 +2969,8 @@ function Today({
         })
     : [];
 
-  const now = new Date();
-  const today = toDateStr(now);
-  const sunday = new Date(now);
-  sunday.setDate(sunday.getDate() + (7 - sunday.getDay()) % 7);
-  const weekEnd = toDateStr(sunday);
+  const today = toDateStr(new Date());
+  const sevenDaysFromToday = addDays(today, 7);
 
   // --- Classify what's relevant *today* ---
   // A habit belongs on Today when it's due today OR it still owes a missed day
@@ -3206,8 +3203,8 @@ function Today({
   const pinnedOverdue = overdueSorted.slice(0, TASK_CAP);
   const pinnedDueToday = dueTodayNotFocused;
   const pinnedTasks = [...pinnedOverdue, ...pinnedDueToday];
-  const dueThisWeek = openTasks
-    .filter((task) => task.dueDate && task.dueDate > today && task.dueDate <= weekEnd && !focusTaskIds.has(task.id))
+  const upcomingTasks = openTasks
+    .filter((task) => task.dueDate && task.dueDate > today && task.dueDate <= sevenDaysFromToday)
     .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
 
   // Heuristic urgency for habits.
@@ -3247,7 +3244,7 @@ function Today({
 
   // Everything not shown in Today (future tasks + capped overflow), by domain.
   const shownToday = new Set<string>([
-    ...focusTasks, ...pinnedTasks, ...dueThisWeek, ...openHabits,
+    ...focusTasks, ...pinnedTasks, ...upcomingTasks, ...openHabits,
   ].map((h) => h.id));
   const moreByDomain = domains
     .map((d) => ({
@@ -3558,13 +3555,6 @@ function Today({
         </div>
       )}
 
-      {dueThisWeek.length > 0 && (
-        <section className="today-section" aria-label="Due this week">
-          <div className="today-section-head">Due this week</div>
-          {dueThisWeek.map((task) => renderRow(task))}
-        </section>
-      )}
-
       {/* Everything else — one collapsed section, state persists */}
       {moreCount > 0 && (
         <div className="today-section">
@@ -3627,6 +3617,13 @@ function Today({
           <button className="reflect-prompt" onClick={onReflect}>{label}</button>
         );
       })()}
+
+      <section className="today-section" aria-labelledby="today-upcoming-heading">
+        <div className="today-section-head" id="today-upcoming-heading">Next 7 days</div>
+        {upcomingTasks.length > 0
+          ? upcomingTasks.map((task) => renderRow(task))
+          : <div className="today-allclear">No tasks due in the next 7 days.</div>}
+      </section>
     </div>
   );
 }
