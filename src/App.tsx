@@ -2933,14 +2933,6 @@ function Today({
   const [pendingDeleteGoalId, setPendingDeleteGoalId] = useState<string | null>(null);
   // Row whose inline edit form is open (null = none). Same form Align uses.
   const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
-  // "More" (everything beyond Up next) — collapse state persists across visits.
-  const [moreOpen, setMoreOpen] = useState<boolean>(() => {
-    try { return JSON.parse(localStorage.getItem('today-more-open-v1') ?? 'false'); } catch { return false; }
-  });
-  useEffect(() => {
-    localStorage.setItem('today-more-open-v1', JSON.stringify(moreOpen));
-  }, [moreOpen]);
-
   // Shared health map: row chips + coach grounding all read the same numbers.
   const goalHealthMap = useMemo(() => computeGoalHealthMap(goals, habits), [goals, habits]);
 
@@ -3024,42 +3016,8 @@ function Today({
   }, [today]);
 
 
-  // Group today's open items (habits + upcoming tasks) by domain for the
-  // main list, so balance across life areas is visible.
   const domainOf = (goalId: string) =>
     goals.find((g) => g.id === goalId)?.domainId;
-  const horizonOf = (goalId: string) => {
-    const h = goals.find((g) => g.id === goalId)?.horizon;
-    return h === 'ongoing' ? 'short' : h;
-  };
-
-  // Priority tier (lower = higher up). Short-term goals are the active push,
-  // so they rank above long-term — but a long-term item that's been neglected
-  // escalates to the top so it doesn't quietly rot at the bottom.
-  const tierOf = (item: Habit): number => {
-    if (horizonOf(item.goalId) === 'long') {
-      return isNeglected(item) ? 0 : 2;
-    }
-    return 1; // short-term (and items on goals with no horizon)
-  };
-  // Within a tier: habits that have been waiting longest first, then tasks by
-  // due date. Habits sort ahead of upcoming tasks within the same tier.
-  const subKey = (item: Habit): number => {
-    if (item.kind === 'habit') {
-      const since = daysSinceLastDone(item);
-      return -(since === Infinity ? 1e9 : since);
-    }
-    return item.dueDate ? new Date(item.dueDate + 'T12:00').getTime() : Number.MAX_SAFE_INTEGER;
-  };
-  const byPriority = (a: Habit, b: Habit) =>
-    tierOf(a) - tierOf(b) || subKey(a) - subKey(b);
-
-  const todayItemsByDomain = (domainId: DomainId) =>
-    [
-      ...openHabits.filter((h) => domainOf(h.goalId) === domainId),
-      ...openTasks.filter((t) => domainOf(t.goalId) === domainId),
-    ].sort(byPriority);
-
   const toggle = (id: string) => {
     setHabits((prev) => prev.map((h) => {
       if (h.id !== id) return h;
@@ -3198,7 +3156,7 @@ function Today({
   // "Needs action" holds both overdue and due-today. Cap overdue (worst first)
   // at 3 so a big backlog doesn't overwhelm the card, but always surface every
   // due-today task — otherwise a full overdue list would push today's own
-  // deadlines out of sight. Overdue overflow stays reachable under More.
+  // deadlines out of sight. The next overdue task appears as each one is resolved.
   const TASK_CAP = 3;
   const pinnedOverdue = overdueSorted.slice(0, TASK_CAP);
   const pinnedDueToday = dueTodayNotFocused;
@@ -3241,18 +3199,6 @@ function Today({
   };
   // ALL of today's open habits — the complete daily rhythm, urgency-sorted.
   const habitsToday = [...openHabits].sort((a, b) => habitUrgency(b) - habitUrgency(a));
-
-  // Everything not shown in Today (future tasks + capped overflow), by domain.
-  const shownToday = new Set<string>([
-    ...focusTasks, ...pinnedTasks, ...upcomingTasks, ...openHabits,
-  ].map((h) => h.id));
-  const moreByDomain = domains
-    .map((d) => ({
-      domain: d,
-      items: todayItemsByDomain(d.id).filter((h) => !shownToday.has(h.id)),
-    }))
-    .filter((x) => x.items.length > 0);
-  const moreCount = moreByDomain.reduce((s, x) => s + x.items.length, 0);
 
   const renderRow = (h: Habit) => {
     const isDone = h.kind === 'task' ? !!h.completed : isHabitDoneThisPeriod(h);
@@ -3555,45 +3501,11 @@ function Today({
         </div>
       )}
 
-      {/* Everything else — one collapsed section, state persists */}
-      {moreCount > 0 && (
-        <div className="today-section">
-          <button className="today-done-toggle" onClick={() => setMoreOpen((v) => !v)}>
-            <Chevron up={moreOpen} />
-            More
-            <span className="today-count">{moreCount}</span>
-          </button>
-          {moreOpen && moreByDomain.map(({ domain: d, items }) => (
-            <div key={d.id} className="more-domain-group">
-              <div className="focus-domain-head" style={{ color: DOMAIN_COLORS[d.id] ?? 'var(--accent)' }}>
-                <span>{d.name}</span>
-              </div>
-              {items.map((h) => renderRow(h))}
-            </div>
-          ))}
-        </div>
-      )}
-
       {!hasAnythingToday && doneItems.length === 0 && (
         <div className="today-allclear">Nothing on the list today.</div>
       )}
       {!hasAnythingToday && doneItems.length > 0 && (
         <div className="today-allclear">✦ All done for today. Nice.</div>
-      )}
-
-      {/* Done — collapsed by default */}
-      {doneItems.length > 0 && (
-        <div className="today-section done">
-          <button
-            className="today-done-toggle"
-            onClick={() => setShowDone((v) => !v)}
-          >
-            <Chevron up={showDone} />
-            Done today
-            <span className="today-count">{doneItems.length}</span>
-          </button>
-          {showDone && doneItems.map((h) => renderRow(h))}
-        </div>
       )}
 
       {(() => {
@@ -3624,6 +3536,21 @@ function Today({
           ? upcomingTasks.map((task) => renderRow(task))
           : <div className="today-allclear">No tasks due in the next 7 days.</div>}
       </section>
+
+      {/* Done — collapsed by default */}
+      {doneItems.length > 0 && (
+        <div className="today-section done">
+          <button
+            className="today-done-toggle"
+            onClick={() => setShowDone((v) => !v)}
+          >
+            <Chevron up={showDone} />
+            Done today
+            <span className="today-count">{doneItems.length}</span>
+          </button>
+          {showDone && doneItems.map((h) => renderRow(h))}
+        </div>
+      )}
     </div>
   );
 }
