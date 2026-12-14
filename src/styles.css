@@ -1576,6 +1576,8 @@ h1 {
 .radar-view { display: flex; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 16px; }
 .radar-view button { flex: 1; padding: 9px 6px; font-size: 13px; color: var(--muted); border-radius: 8px; }
 .radar-view button.selected { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.radar-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.radar-sort select { max-width: 100%; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; }
 .radar-list { display: grid; gap: 10px; }
 .radar-list-row { display: flex; width: 100%; gap: 12px; justify-content: space-between; align-items: center; text-align: left; padding: 16px 60px 16px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 .radar-list-row.swipeable { touch-action: pan-y; touch-action: pan-y pinch-zoom; cursor: grab; user-select: none; }

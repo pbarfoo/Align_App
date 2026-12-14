@@ -28,20 +28,28 @@ function formatDate(date: string) { const d = new Date(`${date}T12:00:00`); retu
 export type Decision = 'later' | 'dismissed' | 'added';
 export type ReviewDecision = { status: Decision; deferredAt?: number };
 export type Decisions = Record<string, ReviewDecision | undefined>;
+type RadarSort = 'review' | 'score' | 'date';
 
 function deferOrder(a?: ReviewDecision, b?: ReviewDecision): number {
   return (a?.status === 'later' ? a.deferredAt ?? 0 : -1)
     - (b?.status === 'later' ? b.deferredAt ?? 0 : -1);
 }
 
-export function reviewQueue(items: Opportunity[], decisions: Decisions, today: string): Opportunity[] {
+function compareRadar(a: Opportunity, b: Opportunity, decisions: Decisions, sort: RadarSort, dueSoon = false) {
+  const byScore = (radarScore(b) ?? -1) - (radarScore(a) ?? -1);
+  const byDate = (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999');
+  if (sort === 'score') return byScore || byDate;
+  if (sort === 'date') return byDate || byScore;
+
+  return deferOrder(decisions[a.id], decisions[b.id]) || (dueSoon ? byDate || byScore : byScore || byDate);
+}
+
+export function reviewQueue(items: Opportunity[], decisions: Decisions, today: string, sort: RadarSort = 'review'): Opportunity[] {
   return items.filter(o => {
     const available = (!o.sourceStage || o.sourceStage === 'Researching') && (!o.deadline || o.deadline >= today);
     const status = decisions[o.id]?.status;
     return available && status !== 'dismissed' && status !== 'added';
-  }).sort((a, b) => deferOrder(decisions[a.id], decisions[b.id])
-    || (radarScore(b) ?? -1) - (radarScore(a) ?? -1)
-    || (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'));
+  }).sort((a, b) => compareRadar(a, b, decisions, sort));
 }
 
 const radarGroups = [
@@ -78,7 +86,7 @@ export function filterRadarCategory(items: Opportunity[], category: string | nul
 
 const dueSoonDays = 30;
 
-export function dueSoonQueue(items: Opportunity[], decisions: Decisions, today: string): Opportunity[] {
+export function dueSoonQueue(items: Opportunity[], decisions: Decisions, today: string, sort: RadarSort = 'review'): Opportunity[] {
   const cutoff = new Date(`${today}T00:00:00Z`);
   cutoff.setUTCDate(cutoff.getUTCDate() + dueSoonDays);
   const lastDay = cutoff.toISOString().slice(0, 10);
@@ -86,9 +94,7 @@ export function dueSoonQueue(items: Opportunity[], decisions: Decisions, today: 
     (!sourceStage || sourceStage === 'Researching') &&
     (!decisions[id] || decisions[id]?.status === 'later') &&
     !!deadline && deadline >= today && deadline <= lastDay
-  ).sort((a, b) => deferOrder(decisions[a.id], decisions[b.id])
-    || a.deadline!.localeCompare(b.deadline!)
-    || (radarScore(b) ?? -1) - (radarScore(a) ?? -1));
+  ).sort((a, b) => compareRadar(a, b, decisions, sort, true));
 }
 
 function RadarStar({ item, disabled, onToggle }: {
@@ -210,6 +216,7 @@ export function Radar({ items, decisions, onDecision, onRemove, goals, onAdd, lo
   loading: boolean; error: string;
 }) {
   const [filter, setFilter] = useState<'new' | 'due'>('new');
+  const [sort, setSort] = useState<RadarSort>('review');
   const [category, setCategory] = useState<string | null>(null);
   const [view, setView] = useState<'card' | 'list'>('card');
   const [selected, setSelected] = useState<string | null>(null);
@@ -225,7 +232,7 @@ export function Radar({ items, decisions, onDecision, onRemove, goals, onAdd, lo
   const [last, setLast] = useState<{ id: string; previous?: ReviewDecision } | null>(null);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const dueSoon = filter === 'due';
-  const statusQueue = dueSoon ? dueSoonQueue(items, decisions, today) : reviewQueue(items, decisions, today);
+  const statusQueue = dueSoon ? dueSoonQueue(items, decisions, today, sort) : reviewQueue(items, decisions, today, sort);
   const categories = radarCategoryOptions(items, statusQueue);
   const activeCategory = categories.some(c => c.key === category) ? category : null;
   const queue = filterRadarCategory(statusQueue, activeCategory);
@@ -254,7 +261,8 @@ export function Radar({ items, decisions, onDecision, onRemove, goals, onAdd, lo
     try {
       if (await onDecision(item.id, decision)) {
         setLast({ id: item.id, previous });
-        setSelected(null);
+        const nextIndex = (queue.findIndex(o => o.id === item.id) + 1) % queue.length;
+        setSelected(status === 'later' && sort !== 'review' ? queue[nextIndex]?.id ?? null : null);
         setForm(null);
       }
     } finally { setSaving(false); }
@@ -313,6 +321,17 @@ export function Radar({ items, decisions, onDecision, onRemove, goals, onAdd, lo
       <button type="button" aria-pressed={activeCategory === null} disabled={saving} onClick={() => { setCategory(null); setSelected(null); setForm(null); }}>All <span>{statusQueue.length}</span></button>
       {categories.filter(c => c.count > 0 || activeCategory === c.key).map(c => <button key={c.key} type="button" aria-pressed={activeCategory === c.key} disabled={saving} onClick={() => { setCategory(c.key); setSelected(null); setForm(null); }}>{c.label} <span>{c.count}</span></button>)}
     </div>}
+    <label className="radar-sort">Sort by
+      <select value={sort} disabled={saving} onChange={event => {
+        const value = event.target.value;
+        setSort(value === 'score' || value === 'date' ? value : 'review');
+        if (!form) setSelected(null);
+      }}>
+        <option value="review">Review order</option>
+        <option value="score">Highest score</option>
+        <option value="date">Earliest deadline</option>
+      </select>
+    </label>
     {error ? <p className="radar-notice" role="alert">{error}</p> : loading && items.length === 0 ? <p className="radar-notice">Loading opportunities…</p> : opportunity ? <>
       <div className="radar-progress">{queue.length} {dueSoon ? `due in the next ${dueSoonDays} days` : 'awaiting review'}</div>
       {view === 'list' ? <div className="radar-list">

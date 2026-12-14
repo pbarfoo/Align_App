@@ -49,6 +49,21 @@ describe('career opportunity review queue', () => {
   it('sorts highest scores first independently of input order', () => {
     expect(reviewQueue([...testOpportunities].reverse(), {}, today)[0].id).toBe(testOpportunities[0].id);
   });
+  it('sorts both queues by score or deadline, including deferred and unscored items', () => {
+    const base = testOpportunities[0];
+    const unscored = { ...base, id: 'unscored', portalFit: undefined, deadline: today };
+    const zero = { ...base, id: 'zero', portalFit: 0, deadline: today };
+    const high = { ...base, id: 'high', deadline: '2026-12-09' };
+    const tied = { ...high, id: 'tied', deadline: '2026-12-07' };
+    const undated = { ...high, id: 'undated', deadline: undefined };
+    const items = [unscored, zero, high, tied, undated];
+    const decisions = { tied: { status: 'later', deferredAt: 1 } } as const;
+
+    expect(reviewQueue(items, decisions, today, 'score')).toEqual([tied, high, undated, zero, unscored]);
+    expect(dueSoonQueue(items, decisions, today, 'score')).toEqual([tied, high, zero, unscored]);
+    expect(reviewQueue(items, decisions, today, 'date')).toEqual([zero, unscored, tied, high, undated]);
+    expect(dueSoonQueue(items, decisions, today, 'date')).toEqual([zero, unscored, tied, high]);
+  });
   it('preserves imported scores and excludes closed, applied, and expired records from review', () => {
     const open = { ...testOpportunities[0], portalFit: 42, sourceStage: 'Researching' };
     const applied = { ...testOpportunities[1], sourceStage: 'Applied' };
