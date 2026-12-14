@@ -22,6 +22,14 @@ describe('career opportunity review queue', () => {
     expect(dueSoonQueue(items, { dismissed: { status: 'dismissed' }, deferred: { status: 'later' } }, today).map(o => o.id))
       .toEqual(['today', 'last-day', 'deferred']);
   });
+  it('includes upcoming actionable timeline dates and sorts by the date that qualified', () => {
+    const first = { ...testOpportunities[0], deadline: '2027-02-01', timeline: [{ label: 'Review begins', date: '2026-12-06' }] };
+    const second = { ...testOpportunities[1], deadline: '2026-12-08' };
+    const cutoff = { ...testOpportunities[2], timeline: [{ label: 'Submission cutoff', date: '2026-12-09' }] };
+    const event = { ...testOpportunities[3], timeline: [{ label: 'Conference', date: today }] };
+    expect(dueSoonQueue([event, cutoff, second, first], {}, today, 'date')).toEqual([first, second, cutoff]);
+    expect(dueSoonQueue([first], { [first.id]: { status: 'added' } }, today)).toEqual([]);
+  });
   it('advances after a decision and excludes dismissed and added items', () => {
     const [one, two, three, four] = testOpportunities;
     expect(reviewQueue(testOpportunities, { [one.id]: { status: 'dismissed' }, [two.id]: { status: 'added' }, [three.id]: { status: 'later' } }, today)[0].id).toBe(four.id);

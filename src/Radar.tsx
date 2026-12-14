@@ -35,9 +35,8 @@ function deferOrder(a?: ReviewDecision, b?: ReviewDecision): number {
     - (b?.status === 'later' ? b.deferredAt ?? 0 : -1);
 }
 
-function compareRadar(a: Opportunity, b: Opportunity, decisions: Decisions, sort: RadarSort, dueSoon = false) {
+function compareRadar(a: Opportunity, b: Opportunity, decisions: Decisions, sort: RadarSort, byDate: number, dueSoon = false) {
   const byScore = (radarScore(b) ?? -1) - (radarScore(a) ?? -1);
-  const byDate = (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999');
   if (sort === 'score') return byScore || byDate;
   if (sort === 'date') return byDate || byScore;
 
@@ -49,7 +48,7 @@ export function reviewQueue(items: Opportunity[], decisions: Decisions, today: s
     const available = (!o.sourceStage || o.sourceStage === 'Researching') && (!o.deadline || o.deadline >= today);
     const status = decisions[o.id]?.status;
     return available && status !== 'dismissed' && status !== 'added';
-  }).sort((a, b) => compareRadar(a, b, decisions, sort));
+  }).sort((a, b) => compareRadar(a, b, decisions, sort, (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999')));
 }
 
 const radarGroups = [
@@ -90,11 +89,25 @@ export function dueSoonQueue(items: Opportunity[], decisions: Decisions, today: 
   const cutoff = new Date(`${today}T00:00:00Z`);
   cutoff.setUTCDate(cutoff.getUTCDate() + dueSoonDays);
   const lastDay = cutoff.toISOString().slice(0, 10);
-  return items.filter(({ id, deadline, sourceStage }) =>
-    (!sourceStage || sourceStage === 'Researching') &&
-    (!decisions[id] || decisions[id]?.status === 'later') &&
-    !!deadline && deadline >= today && deadline <= lastDay
-  ).sort((a, b) => compareRadar(a, b, decisions, sort, true));
+  return items.flatMap(item => {
+    const { id, deadline, sourceStage } = item;
+    const decision = decisions[id];
+    if ((sourceStage && sourceStage !== 'Researching') ||
+        (decision && decision.status !== 'later') ||
+        (deadline && deadline < today)) return [];
+    const due = nextRadarDate(item, today);
+    return due && due.date <= lastDay ? [{ item, date: due.date }] : [];
+  }).sort((a, b) => compareRadar(a.item, b.item, decisions, sort, a.date.localeCompare(b.date), true))
+    .map(({ item }) => item);
+}
+
+function nextRadarDate(item: Opportunity, today: string) {
+  const dates = item.deadline ? [{ label: 'Application deadline', date: item.deadline }] : [];
+  for (const entry of item.timeline ?? []) {
+    if (/deadline|cutoff|review (starts|begins)|priority date/i.test(entry.label)) dates.push(entry);
+  }
+  return dates.filter(entry => /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && entry.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
 }
 
 function RadarStar({ item, disabled, onToggle }: {
@@ -147,8 +160,9 @@ function SwipeCard({ children, starred, onLater, onDismiss }: { children: ReactN
   </div>;
 }
 
-function RadarListRow({ item, onOpen, onDismiss, onAdd, onStar, starDisabled }: {
-  item: Opportunity; onOpen: () => void; onDismiss?: () => void; onAdd?: () => void;
+function RadarListRow({ item, due, onOpen, onDismiss, onAdd, onStar, starDisabled }: {
+  item: Opportunity; due?: { label: string; date: string };
+  onOpen: () => void; onDismiss?: () => void; onAdd?: () => void;
   onStar: () => void; starDisabled: boolean;
 }) {
   const start = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -199,7 +213,9 @@ function RadarListRow({ item, onOpen, onDismiss, onAdd, onStar, starDisabled }: 
         <strong>{item.title}</strong>
         <small>{item.organization}</small>
         <small className="radar-list-deadline">
-          {item.deadline ? <>Due <time dateTime={item.deadline}>{formatDate(item.deadline)}</time></> : 'No deadline recorded'}
+          {due ? <>{due.label}: <time dateTime={due.date}>{formatDate(due.date)}</time></>
+            : item.deadline ? <>Due <time dateTime={item.deadline}>{formatDate(item.deadline)}</time></>
+            : 'No deadline recorded'}
         </small>
       </span>
       <span className="radar-list-score">{radarScore(item) ?? '—'}<small>/100</small></span>
@@ -337,7 +353,7 @@ export function Radar({ items, decisions, onDecision, onRemove, goals, onAdd, lo
       {view === 'list' ? <div className="radar-list">
         <p className="radar-swipe-hint">Drag left to remove · Drag right to add a task</p>
         {queue.map(o => <div key={o.id}>
-          <RadarListRow item={o}
+          <RadarListRow item={o} due={dueSoon ? nextRadarDate(o, today) : undefined}
             onOpen={() => { if (!saving) { setSelected(o.id); setView('card'); setForm(null); } }}
             onDismiss={saving ? undefined : () => void remove(o)}
             onAdd={saving ? undefined : () => begin(o)}
