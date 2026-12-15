@@ -72,6 +72,15 @@ describe('career opportunity review queue', () => {
     expect(reviewQueue(items, decisions, today, 'date')).toEqual([zero, unscored, tied, high, undated]);
     expect(dueSoonQueue(items, decisions, today, 'date')).toEqual([zero, unscored, tied, high]);
   });
+  it('sorts by the original added timestamp across scores, deadlines and deferrals', () => {
+    const older = { ...testOpportunities[0], addedAt: '2026-12-01T12:00:00Z', deadline: today };
+    const newer = { ...testOpportunities[1], addedAt: '2026-12-03T23:00:00-05:00', deadline: '2026-12-07' };
+    const undated = { ...testOpportunities[2], deadline: '2026-12-05' };
+    const decisions = { [newer.id]: { status: 'later', deferredAt: 1 } } as const;
+
+    expect(reviewQueue([undated, older, newer], decisions, today, 'added')).toEqual([newer, older, undated]);
+    expect(dueSoonQueue([older, undated, newer], decisions, today, 'added')).toEqual([newer, older, undated]);
+  });
   it('preserves imported scores and excludes closed, applied, and expired records from review', () => {
     const open = { ...testOpportunities[0], portalFit: 42, sourceStage: 'Researching' };
     const applied = { ...testOpportunities[1], sourceStage: 'Applied' };
