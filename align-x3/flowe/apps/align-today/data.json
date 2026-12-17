@@ -1,0 +1,44 @@
+{
+  "date": "DEMO",
+  "synced": "Sample data only",
+  "batch": "1/1",
+  "totalRows": 6,
+  "pages": [
+    {
+      "heading": "Sprint: Finish a creative project",
+      "a": {
+        "title": "Review the draft",
+        "detail": "TASK | 2026-12-17"
+      },
+      "b": {
+        "title": "Write the next outline",
+        "detail": "TASK"
+      },
+      "c": {
+        "title": "Practice daily",
+        "detail": "HABIT | Missed 2026-12-15"
+      }
+    },
+    {
+      "heading": "Due today",
+      "a": {
+        "title": "Submit the form",
+        "detail": "TASK | 2026-12-16"
+      }
+    },
+    {
+      "heading": "Habits today",
+      "a": {
+        "title": "Go for a walk",
+        "detail": "HABIT | Scheduled"
+      }
+    },
+    {
+      "heading": "Done today",
+      "a": {
+        "title": "Review the calendar",
+        "detail": "DONE"
+      }
+    }
+  ]
+}

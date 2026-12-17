@@ -1,0 +1,210 @@
+{
+  "app": 1,
+  "name": "Align Today",
+  "pages": "pages",
+  "keys": [
+    {
+      "label": "BACK",
+      "action": {
+        "do": "exit"
+      }
+    },
+    {},
+    {
+      "label": "<",
+      "action": {
+        "do": "page",
+        "delta": -1
+      }
+    },
+    {
+      "label": ">",
+      "action": {
+        "do": "page",
+        "delta": 1
+      }
+    }
+  ],
+  "screen": {
+    "ops": [
+      {
+        "op": "text",
+        "x": 22,
+        "y": 17,
+        "font": "bold",
+        "scale": 2,
+        "s": "Today"
+      },
+      {
+        "op": "text",
+        "x": "w-22",
+        "y": 34,
+        "font": "small",
+        "align": "right",
+        "s": "{{date}}"
+      },
+      {
+        "op": "text",
+        "x": "w-22",
+        "y": 62,
+        "font": "small",
+        "align": "right",
+        "s": "{{synced}}"
+      },
+      {
+        "op": "line",
+        "x0": 22,
+        "y0": 85,
+        "x1": "w-22",
+        "y1": 85,
+        "t": 2
+      },
+      {
+        "op": "wrap",
+        "x": 22,
+        "y": 105,
+        "font": "bold",
+        "maxWidth": "w-44",
+        "maxLines": 2,
+        "s": "{{current.heading}}"
+      },
+      {
+        "op": "wrap",
+        "x": 22,
+        "y": 183,
+        "font": "regular",
+        "maxWidth": "w-44",
+        "maxLines": 2,
+        "s": "{{current.empty}}",
+        "when": "current.empty"
+      },
+      {
+        "op": "wrap",
+        "x": 22,
+        "y": 175,
+        "font": "bold",
+        "s": "{{current.a.title}}",
+        "maxWidth": "w-44",
+        "maxLines": 2,
+        "when": "current.a.title"
+      },
+      {
+        "op": "wrap",
+        "x": 22,
+        "y": 237,
+        "font": "small",
+        "s": "{{current.a.detail}}",
+        "maxWidth": "w-44",
+        "maxLines": 2,
+        "when": "current.a.title"
+      },
+      {
+        "op": "line",
+        "x0": 22,
+        "y0": 295,
+        "x1": "w-22",
+        "y1": 295,
+        "when": "current.a.title"
+      },
+      {
+        "op": "wrap",
+        "x": 22,
+        "y": 307,
+        "font": "bold",
+        "s": "{{current.b.title}}",
+        "maxWidth": "w-44",
+        "maxLines": 2,
+        "when": "current.b.title"
+      },
+      {
+        "op": "wrap",
+        "x": 22,
+        "y": 369,
+        "font": "small",
+        "s": "{{current.b.detail}}",
+        "maxWidth": "w-44",
+        "maxLines": 2,
+        "when": "current.b.title"
+      },
+      {
+        "op": "line",
+        "x0": 22,
+        "y0": 427,
+        "x1": "w-22",
+        "y1": 427,
+        "when": "current.b.title"
+      },
+      {
+        "op": "wrap",
+        "x": 22,
+        "y": 439,
+        "font": "bold",
+        "s": "{{current.c.title}}",
+        "maxWidth": "w-44",
+        "maxLines": 2,
+        "when": "current.c.title"
+      },
+      {
+        "op": "wrap",
+        "x": 22,
+        "y": 501,
+        "font": "small",
+        "s": "{{current.c.detail}}",
+        "maxWidth": "w-44",
+        "maxLines": 2,
+        "when": "current.c.title"
+      },
+      {
+        "op": "line",
+        "x0": 22,
+        "y0": 559,
+        "x1": "w-22",
+        "y1": 559,
+        "when": "current.c.title"
+      },
+      {
+        "op": "wrap",
+        "x": 22,
+        "y": 571,
+        "font": "bold",
+        "s": "{{current.d.title}}",
+        "maxWidth": "w-44",
+        "maxLines": 2,
+        "when": "current.d.title"
+      },
+      {
+        "op": "wrap",
+        "x": 22,
+        "y": 633,
+        "font": "small",
+        "s": "{{current.d.detail}}",
+        "maxWidth": "w-44",
+        "maxLines": 2,
+        "when": "current.d.title"
+      },
+      {
+        "op": "line",
+        "x0": 22,
+        "y0": 691,
+        "x1": "w-22",
+        "y1": 691,
+        "when": "current.d.title"
+      },
+      {
+        "op": "text",
+        "x": 22,
+        "y": 715,
+        "font": "small",
+        "s": "READ ONLY | {{batch}}"
+      },
+      {
+        "op": "text",
+        "x": "w-22",
+        "y": 715,
+        "font": "small",
+        "align": "right",
+        "s": "{{current.n}} / {{count}}"
+      }
+    ]
+  }
+}
