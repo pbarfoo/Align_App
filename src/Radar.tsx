@@ -37,6 +37,12 @@ function deferOrder(a?: ReviewDecision, b?: ReviewDecision): number {
 }
 
 function compareRadar(a: Opportunity, b: Opportunity, decisions: Decisions, sort: RadarSort, byDate: number, dueSoon = false) {
+  // A real deferral is a queue action, not a sort choice. Imported "later"
+  // decisions without a timestamp have not been explicitly deferred.
+  const deferred = (decision?: ReviewDecision) =>
+    decision?.status === 'later' ? decision.deferredAt ?? -1 : -1;
+  const byDeferral = deferred(decisions[a.id]) - deferred(decisions[b.id]);
+  if (byDeferral) return byDeferral;
   const byScore = (radarScore(b) ?? -1) - (radarScore(a) ?? -1);
   if (sort === 'added') {
     const aAdded = Date.parse(a.addedAt ?? '') || 0;
@@ -284,8 +290,7 @@ export function Radar({ items, decisions, onDecision, onRemove, goals, onAdd, lo
     try {
       if (await onDecision(item.id, decision)) {
         setLast({ id: item.id, previous });
-        const nextIndex = (queue.findIndex(o => o.id === item.id) + 1) % queue.length;
-        setSelected(status === 'later' && sort !== 'review' ? queue[nextIndex]?.id ?? null : null);
+        setSelected(null);
         setForm(null);
       }
     } finally { setSaving(false); }

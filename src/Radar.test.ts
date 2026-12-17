@@ -57,7 +57,7 @@ describe('career opportunity review queue', () => {
   it('sorts highest scores first independently of input order', () => {
     expect(reviewQueue([...testOpportunities].reverse(), {}, today)[0].id).toBe(testOpportunities[0].id);
   });
-  it('sorts both queues by score or deadline, including deferred and unscored items', () => {
+  it('sorts both queues by score or deadline, without promoting deferred cards ahead of unreviewed ones', () => {
     const base = testOpportunities[0];
     const unscored = { ...base, id: 'unscored', portalFit: undefined, deadline: today };
     const zero = { ...base, id: 'zero', portalFit: 0, deadline: today };
@@ -67,19 +67,39 @@ describe('career opportunity review queue', () => {
     const items = [unscored, zero, high, tied, undated];
     const decisions = { tied: { status: 'later', deferredAt: 1 } } as const;
 
-    expect(reviewQueue(items, decisions, today, 'score')).toEqual([tied, high, undated, zero, unscored]);
-    expect(dueSoonQueue(items, decisions, today, 'score')).toEqual([tied, high, zero, unscored]);
-    expect(reviewQueue(items, decisions, today, 'date')).toEqual([zero, unscored, tied, high, undated]);
-    expect(dueSoonQueue(items, decisions, today, 'date')).toEqual([zero, unscored, tied, high]);
+    expect(reviewQueue(items, decisions, today, 'score')).toEqual([high, undated, zero, unscored, tied]);
+    expect(dueSoonQueue(items, decisions, today, 'score')).toEqual([high, zero, unscored, tied]);
+    expect(reviewQueue(items, decisions, today, 'date')).toEqual([zero, unscored, high, undated, tied]);
+    expect(dueSoonQueue(items, decisions, today, 'date')).toEqual([zero, unscored, high, tied]);
   });
-  it('sorts by the original added timestamp across scores, deadlines and deferrals', () => {
+  it('uses the original added timestamp for cards that have not been deferred', () => {
     const older = { ...testOpportunities[0], addedAt: '2026-12-01T12:00:00Z', deadline: today };
     const newer = { ...testOpportunities[1], addedAt: '2026-12-03T23:00:00-05:00', deadline: '2026-12-07' };
     const undated = { ...testOpportunities[2], deadline: '2026-12-05' };
     const decisions = { [newer.id]: { status: 'later', deferredAt: 1 } } as const;
 
-    expect(reviewQueue([undated, older, newer], decisions, today, 'added')).toEqual([newer, older, undated]);
-    expect(dueSoonQueue([older, undated, newer], decisions, today, 'added')).toEqual([newer, older, undated]);
+    expect(reviewQueue([undated, older, newer], decisions, today, 'added')).toEqual([older, undated, newer]);
+    expect(dueSoonQueue([older, undated, newer], decisions, today, 'added')).toEqual([older, undated, newer]);
+  });
+  it('moves a card deferred now behind unreviewed cards for every sort in both queues', () => {
+    const base = testOpportunities[0];
+    const justDeferred = { ...base, id: 'newest', portalFit: 99, addedAt: '2026-12-04T12:00:00Z', deadline: today };
+    const unreviewed = { ...base, id: 'unreviewed', portalFit: 1, addedAt: '2026-12-01T12:00:00Z', deadline: '2026-12-08' };
+    const earlierDeferred = { ...base, id: 'earlier', deadline: '2026-12-06' };
+    const legacyLater = { ...base, id: 'legacy', deadline: '2026-12-08' };
+    const items = [justDeferred, unreviewed, earlierDeferred, legacyLater];
+    const decisions = {
+      newest: { status: 'later', deferredAt: 20 },
+      earlier: { status: 'later', deferredAt: 10 },
+      legacy: { status: 'later' },
+    } as const;
+    for (const sort of ['review', 'added', 'score', 'date'] as const) {
+      for (const queue of [reviewQueue, dueSoonQueue]) {
+        const sorted = queue(items, decisions, today, sort);
+        expect(new Set(sorted.slice(0, 2).map(o => o.id))).toEqual(new Set(['legacy', 'unreviewed']));
+        expect(sorted.slice(2).map(o => o.id)).toEqual(['earlier', 'newest']);
+      }
+    }
   });
   it('preserves imported scores and excludes closed, applied, and expired records from review', () => {
     const open = { ...testOpportunities[0], portalFit: 42, sourceStage: 'Researching' };
