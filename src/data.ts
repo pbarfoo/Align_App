@@ -109,8 +109,9 @@ export interface Habit {
   /** unix ms when this item was added — anchors the build-out decay in the
    * health model (an item's structural credit fades from when it was created). */
   createdAt?: number;
-  /** habit only */
+  /** Habit cadence anchor or optional task schedule, separate from dueDate. */
   startDate?: string;
+  /** habit only */
   recurrence?: Recurrence;
   customInterval?: number;
   customUnit?: CustomUnit;

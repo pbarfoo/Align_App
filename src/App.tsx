@@ -31,6 +31,7 @@ import {
   type Principle,
 } from './data';
 import { supabase } from './supabase';
+import { FocusPlan } from './FocusPlan';
 import { Radar, reviewQueue, type Decisions, type ReviewDecision, type Opportunity } from './Radar';
 import type { Session } from '@supabase/supabase-js';
 
@@ -759,7 +760,7 @@ export default function App() {
           />
         )}
         {tab === 'today' && (
-          <Today
+          <Today owner={session?.user.id ?? "local"}
             habits={habits}
             setHabits={setHabits}
             goals={goals}
@@ -1605,6 +1606,7 @@ function Align({
             specificDays: input.specificDays ?? undefined,
           }
         : {
+            startDate: input.startDate || undefined,
             dueDate: input.dueDate || undefined,
             dueTime: input.dueTime || undefined,
             note: input.note || undefined,
@@ -2329,6 +2331,7 @@ function AddActionForm({
   const [customUnit, setCustomUnit] = useState<CustomUnit>(initial?.customUnit ?? 'weeks');
   const [specificDays, setSpecificDays] = useState<number[]>(initial?.specificDays ?? []);
   const [startDate, setStartDate] = useState(initial?.startDate ?? '');
+  const [scheduled, setScheduled] = useState(initial?.kind === 'task' ? initial.startDate ?? '' : '');
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? '');
   const [dueTime, setDueTime] = useState(initial?.dueTime ?? '');
   const [note, setNote] = useState(initial?.note ?? '');
@@ -2370,7 +2373,7 @@ function AddActionForm({
           dueDate: undefined, dueTime: undefined, startDate: resolvedStartDate });
       } else {
         onSave({ title: title.trim(), kind, dueDate: dueDate || undefined,
-          dueTime: dueTime || undefined, note: note.trim() || undefined, recurrence: undefined, startDate: undefined });
+          dueTime: dueTime || undefined, note: note.trim() || undefined, recurrence: undefined, startDate: scheduled || undefined });
       }
     } else if (onAdd) {
       if (kind === 'habit') {
@@ -2379,7 +2382,7 @@ function AddActionForm({
           specificDays: recurrence === 'specific-days' ? specificDays : undefined,
           startDate: resolvedStartDate });
       } else {
-        onAdd(goalId, title, 'task', { dueDate, dueTime, note: note.trim() || undefined });
+        onAdd(goalId, title, 'task', { startDate: scheduled, dueDate, dueTime, note: note.trim() || undefined });
       }
     }
   };
@@ -2493,6 +2496,9 @@ function AddActionForm({
         </div>
       )}
 
+      {kind === 'task' && <div className="field-row">
+        <DateBtn value={scheduled} onChange={setScheduled} placeholder="Scheduled for · counts toward weekly focus" clearable />
+      </div>}
       {kind === 'task' && <label className="task-note-field">
         Notes
         <textarea rows={note ? 6 : 3} value={note} onChange={e => setNote(e.target.value)} placeholder="Context, links, or application requirements (optional)" />
@@ -2897,6 +2903,7 @@ function GoalNode({
 
 /* ---------------- Today ---------------- */
 function Today({
+  owner,
   habits: allHabits,
   setHabits,
   goals: allGoals,
@@ -2918,15 +2925,17 @@ function Today({
   onDeleteHabitFromDb: (id: string) => void;
   setGoals: React.Dispatch<React.SetStateAction<Goal[]>>;
   onDeleteGoalFromDb: (ids: string[]) => void;
+  owner: string;
   onReflect: () => void;
   flash: Flash;
 }) {
   // Inactive (paused) goals and their sub-goals are hidden from Today — their
   // tasks/habits don't appear in focus, needs-action, or the day's list, and
   // don't count toward the coach's progress.
-  const parkedGoalIds = archivedGoalIdSet(allGoals);
+  const parkedGoalIds = expandGoalSubtrees(allGoals, allGoals.filter(g => g.archivedAt || g.completedAt).map(g => g.id));
   const goals  = allGoals.filter((g) => !parkedGoalIds.has(g.id));
-  const habits = allHabits.filter((h) => !parkedGoalIds.has(h.goalId));
+  const activeIds = new Set(goals.map(g => g.id));
+  const habits = allHabits.filter(h => activeIds.has(h.goalId));
 
   const [showDone, setShowDone] = useState(false);
   // Goal pending a delete-confirmation from the triage row (null = closed).
@@ -2961,7 +2970,13 @@ function Today({
         })
     : [];
 
-  const today = toDateStr(new Date());
+  const [today,setToday] = useState(() => toDateStr(new Date()));
+  useEffect(() => {
+    const refresh = () => setToday(toDateStr(new Date()));
+    const timer = window.setInterval(refresh, 15000);
+    document.addEventListener('visibilitychange',refresh);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange',refresh); };
+  }, []);
   const sevenDaysFromToday = addDays(today, 7);
 
   // --- Classify what's relevant *today* ---
@@ -3157,8 +3172,7 @@ function Today({
   // at 3 so a big backlog doesn't overwhelm the card, but always surface every
   // due-today task — otherwise a full overdue list would push today's own
   // deadlines out of sight. The next overdue task appears as each one is resolved.
-  const TASK_CAP = 3;
-  const pinnedOverdue = overdueSorted.slice(0, TASK_CAP);
+  const pinnedOverdue = overdueSorted;
   const pinnedDueToday = dueTodayNotFocused;
   const pinnedTasks = [...pinnedOverdue, ...pinnedDueToday];
   const upcomingTasks = openTasks
@@ -3328,10 +3342,10 @@ function Today({
         );
       })()}
       <div className="eyebrow">Today</div>
-      <h1>Small, aligned acts</h1>
-      <p className="lede">
-        Not a to-do list. Today's habits and tasks, sprint focus first.
-      </p>
+      <h1>Focus</h1>
+      <FocusPlan key={owner + today} owner={owner} today={today} tasks={tasks}
+        complete={toggle} edit={editHabit}
+        context={t => [domains.find(d => d.id === domainOf(t.goalId))?.name, lineage(t.goalId)].filter(Boolean).join(' · ')} />
 
       <div className="today-reflect-row">
         <button className="reflect-mini-btn" onClick={onReflect} title="Weekly reflection">✦ Reflect</button>
@@ -3340,7 +3354,7 @@ function Today({
       {sprintFocusGoal && (
         <div className="today-section sprint-focus-banner">
           <span className="sprint-focus-banner-eyebrow">
-            <TargetIcon /> Sprint focus
+            <TargetIcon /> Goal focus
           </span>
           <div className="sprint-focus-banner-title">{sprintFocusGoal.title}</div>
           <div className="sprint-focus-banner-meta">
@@ -3380,7 +3394,7 @@ function Today({
       {focusTasks.length > 0 && (
         <div className="today-section focus focus-card">
           <div className="today-section-head focus-head-row">
-            <span>☀ Today's tasks</span>
+            <span>☀ Flagged tasks</span>
           </div>
           {focusTasks.map((t) => renderRow(t))}
         </div>

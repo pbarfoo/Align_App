@@ -1,0 +1,22 @@
+.fp { display:grid; gap:14px; margin:16px 0; overflow-wrap:anywhere }
+.fp-card, .fp dialog { min-width:0; padding:18px; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:var(--radius) }
+.fp-card:first-child { border-color:var(--accent); background:linear-gradient(120deg,var(--accent-soft),transparent),var(--surface) }
+.fp-head,.fp-row,.fp-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.fp-head,.fp-row { justify-content:space-between }
+.fp-head { color:var(--accent); font-weight:650; margin-bottom:8px }
+.fp-head span { font-variant-numeric:tabular-nums }
+.fp strong { display:block; font-size:1.08rem; line-height:1.4 }
+.fp small { display:block; color:var(--muted); margin:5px 0; font-size:13px }
+.fp button,.fp input { border:1px solid var(--line); border-radius:10px; padding:9px 12px; background:var(--surface-2); font-size:14px; color:var(--text); margin:4px 0 }
+.fp button:hover,.fp button:focus-visible { border-color:var(--accent) }
+.fp button.fp-main { background:var(--accent); color:#171a21; font-weight:650 }
+.fp-row { border-top:1px solid var(--line); padding:9px 0; font-size:15px }
+.fp-row > div:first-child { flex:1 1 195px; min-width:0 }
+.fp-alert { color:#ffb38f; font-size:14px; margin:8px 0 }
+.fp summary { cursor:pointer; color:var(--accent) }
+.fp dialog { margin:auto; width:min(92vw,540px); max-height:85dvh; overflow:auto; overscroll-behavior:contain }
+.fp dialog::backdrop { background:rgba(9,11,15,.96) }
+.fp input,.fp button.fp-option { width:100%; text-align:left; font-size:16px }
+.fp .fp-option strong { font-size:15px }
+.fp-clock { margin:20px 0; font-size:2.5rem; font-variant-numeric:tabular-nums; color:var(--accent) }
+.fp-note { white-space:pre-wrap; max-height:32dvh; overflow:auto; margin:16px 0 }
