@@ -20,21 +20,10 @@
 .fp .fp-option strong { font-size:15px }
 .fp-clock { margin:20px 0; font-size:2.5rem; font-variant-numeric:tabular-nums; color:var(--accent) }
 .fp-note { white-space:pre-wrap; max-height:32dvh; overflow:auto; margin:16px 0 }
-.fp .fp-select { width:100%; min-width:0; max-width:100%; margin:4px 0; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-2); color:var(--text); font:inherit; font-size:16px; color-scheme:dark; text-overflow:ellipsis; }
-.fp .fp-select:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
-.fp .fp-select:disabled { opacity:.6 }
-.fp button.fp-select { display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:left; width:100%; padding:12px; font-size:16px }
-.fp button.fp-select[aria-expanded=true] { border-color:var(--accent) }
-.fp-menu { padding:10px; background:var(--bg); border:1px solid var(--line); border-radius:12px }
-.fp-menu .fp-list { max-height:min(44dvh,400px); overflow:auto; overscroll-behavior:contain }
-.fp-list h3 { color:var(--accent); font-size:13px; margin:12px 4px 6px }
-.fp-list summary { color:var(--text); padding:10px 5px; font-size:15px; border-top:1px solid var(--line) }
-.fp-list details details { padding-left:12px }
-.fp .fp-choice { width:100%; display:flex; align-items:baseline; gap:9px; text-align:left; background:transparent; border-color:transparent; margin:0; padding:8px 4px }
-.fp .fp-choice[aria-pressed=true] { background:var(--accent-soft) }
-.fp .fp-choice:disabled { opacity:.75 }
-.fp-mark { flex:none; width:18px; height:18px; border:1px solid var(--muted); color:var(--accent); border-radius:5px; text-align:center; line-height:16px }
-.fp-menu .fp-actions { justify-content:space-between; font-size:13px; border-top:1px solid var(--line); margin-top:6px }
-.fp-quick { display:flex; gap:6px; flex-wrap:wrap; margin:5px 0 }
-.fp-quick button { border:1px solid var(--line); padding:6px 10px; border-radius:8px; font-size:13px; color:var(--text) }
-.fp-quick button[aria-pressed=true] { color:var(--accent); background:var(--accent-soft) }
+
+.fp-target { display:inline-grid; place-items:center; flex:0 0 36px; height:36px; border-radius:50%; color:var(--muted); margin:-5px 0 }
+.fp-target:hover { background:var(--surface-2) }
+.fp-target:focus-visible { outline:2px solid var(--accent); outline-offset:1px }
+.fp-target-today { color:var(--accent); background:var(--accent-soft) }
+.fp-target-week { color:#83bcff; background:rgba(94,165,255,.12) }
+@media (pointer:coarse) { .fp-target { flex-basis:44px; height:44px; margin:0 } }

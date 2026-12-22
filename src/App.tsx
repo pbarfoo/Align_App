@@ -1957,6 +1957,7 @@ function Align({
                     />
                     <div className="node-main">
                       <div className="action-title-row">
+                        <QuickActions task={h} />
                         <span className="node-tag">{h.kind === 'task' ? 'Task' : 'Habit'}</span>
                         <span
                           className="node-title"
@@ -1966,7 +1967,6 @@ function Align({
                         >{h.title}</span>
                       </div>
                       <TaskNotes note={h.note} />
-                      <QuickActions task={h} />
                       <div className="node-foot">
                         <span className="goal-date">
                           {h.kind === 'task' ? getTaskCountdown(h) : getRecurrenceString(h)}
@@ -2217,6 +2217,7 @@ function ShortWithActions({
             />
             <div className="node-main">
               <div className="action-title-row">
+                <QuickActions task={h} />
                 <span className="node-tag">{h.kind === 'task' ? 'Task' : 'Habit'}</span>
                 <span
                   className="node-title"
@@ -2228,7 +2229,6 @@ function ShortWithActions({
                 </span>
               </div>
               <TaskNotes note={h.note} />
-              <QuickActions task={h} />
               <div className="node-foot">
                 <span className="goal-date">
                   {h.kind === 'task'
@@ -3354,7 +3354,7 @@ function Today({
       <div className="eyebrow">Today</div>
       <h1>Focus</h1>
       <FocusPlan key={owner + today} owner={owner} today={today} tasks={tasks}
-        complete={toggle} edit={editHabit} browse={{goals,domains,subtree:goalSubtreeIds}}
+        complete={toggle} edit={editHabit}
         context={t => [domains.find(d => d.id === domainOf(t.goalId))?.name, lineage(t.goalId)].filter(Boolean).join(' · ')} />
 
       <div className="today-reflect-row">

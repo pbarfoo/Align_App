@@ -36,32 +36,37 @@ describe('Today focus plan',()=>{
 
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { FocusPlan, suggestions, toggleWeek } from './FocusPlan';
+import { FocusPlan, cycleTarget, targetState, QuickActions, QuickPlan } from './FocusPlan';
 
 it('renders every scheduled outcome and a soft capacity warning without blocking selection',()=>{
   const tasks = [...['Alpha','Bravo','Charlie','Delta'].map(id=>task(id,plan.day)),task('Echo')];
   const html = renderToStaticMarkup(createElement(FocusPlan,{
-    browse:{goals:[],domains:[],subtree:()=>new Set<string>()},today:plan.day,owner:'sample',tasks,context:()=> 'Career',complete:()=>{},edit:()=>{}
+    today:plan.day,owner:'sample',tasks,context:()=> 'Career',complete:()=>{},edit:()=>{}
   }));
   for (const t of tasks.slice(0,4)) expect(html).toContain(t.title);
   expect(html).toContain('Over capacity by 1');
   expect(html).toContain('4/3');
-  expect(html).toContain('Select task');
-  expect(html).toContain('Select weekly tasks');
+  expect(html).not.toContain('Select task');
+  expect(html).not.toContain('fp-picker');
 });
-
-it('puts weekly commitments before other deadlines without duplicating them',()=>{
-  const rows=[{...task('due'),dueDate:plan.day},{...task('pick'),dueDate:plan.day},
-    {...task('late'),dueDate:plan.week},{...task('next'),dueDate:'2027-01-05'},task('other')];
-  const ids=new Set(['pick']);
-  const daily=suggestions(rows,plan,ids,true);
-  expect(daily.selected.map(t=>t.id)).toEqual(['pick']);
-  expect(daily.due.map(t=>t.id)).toEqual(['late','due','next']);
-  expect(suggestions(rows,plan,ids,false).due.map(t=>t.id)).toEqual(['late','due']);
+it('cycles through today, week and clear',()=>{
+  const a=cycleTarget(plan,'a'), b=cycleTarget(a,'a'), c=cycleTarget(b,'a');
+  expect([plan,a,b,c].map(p=>targetState(p,'a'))).toEqual(['none','today','week','none']);
+  expect(c.picks).toEqual([]);
 });
-it('allows multiple picks, clearing the sprint only when its own task is removed',()=>{
-  const picks=toggleWeek(chooseSprint(plan,'a'),'b');
-  expect(picks.picks).toEqual(['a','b']);
-  expect(toggleWeek(picks,'b').sprint).toBe('a');
-  expect(toggleWeek(picks,'a')).toMatchObject({picks:['b'],sprint:undefined});
+it('retains the outgoing sprint and never removes scheduled work',()=>{
+  const rows=[task('a',plan.day),task('b')];
+  const next=cycleTarget(cycleTarget(plan,'a'),'b');
+  expect(next.sprint).toBe('b');
+  expect(targetState(next,'a')).toBe('week');
+  const cleared=cycleTarget(next,'a');
+  expect(weeklyTasks(rows,cleared).outcomes).toEqual(rows);
+  expect(cleared.sprint).toBe('b');
+});
+it('renders one target for an active task only',()=>{
+  const rows:Habit[]=[task('a'),{...task('b'),completed:true},{...task('c'),kind:'habit'}];
+  const children=rows.map(t=>createElement(QuickActions,{key:t.id,task:t}));
+  const html=renderToStaticMarkup(createElement(QuickPlan,{owner:'test',tasks:rows,flash:()=>{},children}));
+  expect(html.match(/<button/g)).toHaveLength(1);
+  expect(html).toContain('fp-target-none');
 });
