@@ -96,7 +96,7 @@ export function QuickActions({task}:{task:Habit}) {
     }}>
     <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
       <circle cx="12" cy="12" r="9.5"/>
-      {current==='week' ? <path d="m7 12 3 3 7-7"/> : <circle cx="12" cy="12" r="5"/>}
+      <circle cx="12" cy="12" r="5" fill={current==='week'?'currentColor':'none'}/>
       {current==='today' && <circle cx="12" cy="12" r="2" fill="currentColor"/>}
     </svg>
   </button>;
