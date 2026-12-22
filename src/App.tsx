@@ -3351,23 +3351,173 @@ function Today({
           />
         );
       })()}
-      <div className="eyebrow">Today</div>
-      <h1>Focus</h1>
+      <header className="day-heading">
+        <div>
+          <div className="eyebrow">{new Date(today+'T12:00').toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})}</div>
+          <h1>Today</h1>
+        </div>
+        <button className="reflect-mini-btn" onClick={onReflect} title="Weekly reflection">✦ Reflect</button>
+      </header>
       <FocusPlan key={owner + today} owner={owner} today={today} tasks={tasks}
         complete={toggle} edit={editHabit}
-        context={t => [domains.find(d => d.id === domainOf(t.goalId))?.name, lineage(t.goalId)].filter(Boolean).join(' · ')} />
+        context={t => [domains.find(d => d.id === domainOf(t.goalId))?.name, lineage(t.goalId)].filter(Boolean).join(' · ')}>
 
-      <div className="today-reflect-row">
-        <button className="reflect-mini-btn" onClick={onReflect} title="Weekly reflection">✦ Reflect</button>
-      </div>
+        {/* Needs action — expired goals & overdue (actions inline), due today */}
+        {(expiredGoals.length > 0 || pinnedTasks.length > 0) && (
+          <div className="today-section day-block">
+            <div className="today-section-head triage-head">Deadlines</div>
+            {pinnedDueToday.length > 0 && (
+              <div className="today-subhead accent">Due today</div>
+            )}
+            {pinnedDueToday.map((t) => renderRow(t))}
+            {(expiredGoals.length > 0 || pinnedOverdue.length > 0) && (
+              <div className="today-subhead red">Overdue</div>
+            )}
+            {expiredGoals.map((g) => {
+              const deadline = goalDeadline(g)!;
+              const daysOver = Math.max(1, Math.floor((Date.now() - deadline) / 86_400_000));
+              return (
+                <div className="habit-row triage-row" key={g.id}>
+                  <button
+                    className="check"
+                    onClick={() => completeGoal(g.id)}
+                    aria-label="Mark goal complete"
+                    title="Done — mark the goal complete"
+                  >
+                    <Tick />
+                  </button>
+                  <div style={{ flex: 1 }}>
+                    <div className="habit-title">{g.title}</div>
+                    <div className="habit-meta">
+                      <b>Goal · {g.horizon === 'long' ? `${g.timeframe} yr` : g.timeframe === 12 ? '1 yr' : `${g.timeframe} mo`}</b>
+                      &nbsp;·&nbsp;
+                      <span className="triage-overdue">
+                        window ended {daysOver} day{daysOver === 1 ? '' : 's'} ago
+                      </span>
+                    </div>
+                    <div className="triage-actions">
+                      <button className="mini-ghost" onClick={() => extendGoal(g.id)}>
+                        Extend +{g.horizon === 'long' ? '1 yr' : '1 mo'}
+                      </button>
+                      <button className="mini-ghost triage-delete" onClick={() => setPendingDeleteGoalId(g.id)}>
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+            {pinnedOverdue.map((task) => {
+              const days = daysOverdueOf(task);
+              return (
+                <React.Fragment key={task.id}>
+                  <div className="habit-row triage-row">
+                    <button
+                      className="check"
+                      onClick={() => toggle(task.id)}
+                      aria-label="Mark complete"
+                      title="Done — mark complete"
+                    >
+                      <Tick />
+                    </button>
+                    <div style={{ flex: 1 }}>
+                      <div className="habit-title">
+                        <span className="kind-icon task" title="One-off task"><TaskArrow /></span>
+                        <span
+                          className="row-title-edit"
+                          title="Click to edit"
+                          onClick={(e) => { e.stopPropagation(); setEditingHabitId(editingHabitId === task.id ? null : task.id); }}
+                        >
+                          {task.title}
+                        </span>
+                      </div>
+                      <TaskNotes note={task.note} />
+                      <div className="habit-meta">
+                        <b>{lineage(task.goalId)}</b>
+                        &nbsp;·&nbsp;
+                        <span className="triage-overdue">
+                          {days} day{days === 1 ? '' : 's'} overdue
+                        </span>
+                      </div>
+                      <div className="triage-actions">
+                        <DateBtn
+                          compact
+                          clearable
+                          value={task.dueDate ?? ''}
+                          onChange={(v) => rescheduleTask(task.id, v)}
+                          placeholder="Reschedule"
+                        />
+                        <button className="mini-ghost triage-delete" onClick={() => deleteItem(task.id)}>
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  {editingHabitId === task.id && (
+                    <div className="today-row-edit">
+                      <AddActionForm
+                        goalId={task.goalId}
+                        initial={task}
+                        onSave={(updates) => { editHabit(task.id, updates); setEditingHabitId(null); }}
+                        onClose={() => setEditingHabitId(null)}
+                      />
+                    </div>
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        )}
+
+        {/* ☀ Today's tasks — the tasks you flagged in the Align tab. */}
+        {focusTasks.length > 0 && (
+          <div className="today-section day-block">
+            <div className="today-section-head focus-head-row">
+              <span>☀ Flagged tasks</span><span className="today-count">{focusTasks.length}</span>
+            </div>
+            {focusTasks.map((t) => renderRow(t))}
+          </div>
+        )}
+
+        {/* Habits today — the complete daily rhythm, its own card */}
+        {habitsToday.length > 0 && (
+          <div className="today-section day-block">
+            <div className="today-section-head">Habits <span className="today-count">{doneHabits.length}/{habitsToday.length+doneHabits.length}</span></div>
+            {habitsToday.map((h) => renderRow(h))}
+          </div>
+        )}
+
+      </FocusPlan>
+
+      {!hasAnythingToday && doneItems.length === 0 && (
+        <div className="today-allclear">Nothing on the list today.</div>
+      )}
+      {!hasAnythingToday && doneItems.length > 0 && (
+        <div className="today-allclear">✦ All done for today. Nice.</div>
+      )}
+
+      {upcomingTasks.length > 0 && (
+        <section className="today-section day-block" aria-labelledby="today-upcoming-heading">
+          <div className="today-section-head" id="today-upcoming-heading">Next 7 days <span className="today-count">{upcomingTasks.length}</span></div>
+          {upcomingTasks.map((task,i) => (
+            <React.Fragment key={task.id}>
+              {task.dueDate !== upcomingTasks[i-1]?.dueDate && (
+                <div className="today-subhead">{new Date(task.dueDate!+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'})}</div>
+              )}
+              {renderRow(task)}
+            </React.Fragment>
+          ))}
+        </section>
+      )}
 
       {sprintFocusGoal && (
-        <div className="today-section sprint-focus-banner">
+        <details className="today-section day-goal">
+          <summary>
           <span className="sprint-focus-banner-eyebrow">
             <TargetIcon /> Goal focus
           </span>
-          <div className="sprint-focus-banner-title">{sprintFocusGoal.title}</div>
-          <div className="sprint-focus-banner-meta">
+          <span className="day-goal-title">{sprintFocusGoal.title}</span>
+          <span className="sprint-focus-banner-meta">
             {sprintFocusDomain && (
               <span className="sprint-focus-banner-domain">{sprintFocusDomain.name}</span>
             )}
@@ -3387,7 +3537,8 @@ function Today({
                 </span>
               );
             })()}
-          </div>
+          </span>
+          </summary>
           <div className="sprint-focus-items">
             {sprintFocusItems.length > 0 ? (
               sprintFocusItems.map((h) => renderRow(h))
@@ -3397,141 +3548,23 @@ function Today({
               </p>
             )}
           </div>
+        </details>
+      )}
+
+      {/* Done — collapsed by default */}
+      {doneItems.length > 0 && (
+        <div className="today-section done">
+          <button
+            className="today-done-toggle"
+            onClick={() => setShowDone((v) => !v)}
+          >
+            <Chevron up={showDone} />
+            Done today
+            <span className="today-count">{doneItems.length}</span>
+          </button>
+          {showDone && doneItems.map((h) => renderRow(h))}
         </div>
       )}
-
-      {/* ☀ Today's tasks — the tasks you flagged in the Align tab. */}
-      {focusTasks.length > 0 && (
-        <div className="today-section focus focus-card">
-          <div className="today-section-head focus-head-row">
-            <span>☀ Flagged tasks</span>
-          </div>
-          {focusTasks.map((t) => renderRow(t))}
-        </div>
-      )}
-
-      {/* Needs action — expired goals & overdue (actions inline), due today */}
-      {(expiredGoals.length > 0 || pinnedTasks.length > 0) && (
-        <div className="today-section focus">
-          <div className="today-section-head triage-head">⚑ Needs action</div>
-          {(expiredGoals.length > 0 || pinnedOverdue.length > 0) && (
-            <div className="today-subhead red">Overdue</div>
-          )}
-          {expiredGoals.map((g) => {
-            const deadline = goalDeadline(g)!;
-            const daysOver = Math.max(1, Math.floor((Date.now() - deadline) / 86_400_000));
-            return (
-              <div className="habit-row triage-row" key={g.id}>
-                <button
-                  className="check"
-                  onClick={() => completeGoal(g.id)}
-                  aria-label="Mark goal complete"
-                  title="Done — mark the goal complete"
-                >
-                  <Tick />
-                </button>
-                <div style={{ flex: 1 }}>
-                  <div className="habit-title">{g.title}</div>
-                  <div className="habit-meta">
-                    <b>Goal · {g.horizon === 'long' ? `${g.timeframe} yr` : g.timeframe === 12 ? '1 yr' : `${g.timeframe} mo`}</b>
-                    &nbsp;·&nbsp;
-                    <span className="triage-overdue">
-                      window ended {daysOver} day{daysOver === 1 ? '' : 's'} ago
-                    </span>
-                  </div>
-                  <div className="triage-actions">
-                    <button className="mini-ghost" onClick={() => extendGoal(g.id)}>
-                      Extend +{g.horizon === 'long' ? '1 yr' : '1 mo'}
-                    </button>
-                    <button className="mini-ghost triage-delete" onClick={() => setPendingDeleteGoalId(g.id)}>
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-          {pinnedOverdue.map((task) => {
-            const days = daysOverdueOf(task);
-            return (
-              <React.Fragment key={task.id}>
-                <div className="habit-row triage-row">
-                  <button
-                    className="check"
-                    onClick={() => toggle(task.id)}
-                    aria-label="Mark complete"
-                    title="Done — mark complete"
-                  >
-                    <Tick />
-                  </button>
-                  <div style={{ flex: 1 }}>
-                    <div className="habit-title">
-                      <span className="kind-icon task" title="One-off task"><TaskArrow /></span>
-                      <span
-                        className="row-title-edit"
-                        title="Click to edit"
-                        onClick={(e) => { e.stopPropagation(); setEditingHabitId(editingHabitId === task.id ? null : task.id); }}
-                      >
-                        {task.title}
-                      </span>
-                    </div>
-                    <TaskNotes note={task.note} />
-                    <div className="habit-meta">
-                      <b>{lineage(task.goalId)}</b>
-                      &nbsp;·&nbsp;
-                      <span className="triage-overdue">
-                        {days} day{days === 1 ? '' : 's'} overdue
-                      </span>
-                    </div>
-                    <div className="triage-actions">
-                      <DateBtn
-                        compact
-                        clearable
-                        value={task.dueDate ?? ''}
-                        onChange={(v) => rescheduleTask(task.id, v)}
-                        placeholder="Reschedule"
-                      />
-                      <button className="mini-ghost triage-delete" onClick={() => deleteItem(task.id)}>
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                {editingHabitId === task.id && (
-                  <div className="today-row-edit">
-                    <AddActionForm
-                      goalId={task.goalId}
-                      initial={task}
-                      onSave={(updates) => { editHabit(task.id, updates); setEditingHabitId(null); }}
-                      onClose={() => setEditingHabitId(null)}
-                    />
-                  </div>
-                )}
-              </React.Fragment>
-            );
-          })}
-          {pinnedDueToday.length > 0 && (
-            <div className="today-subhead red">Due today</div>
-          )}
-          {pinnedDueToday.map((t) => renderRow(t))}
-        </div>
-      )}
-
-      {/* Habits today — the complete daily rhythm, its own card */}
-      {habitsToday.length > 0 && (
-        <div className="today-section focus">
-          <div className="today-section-head">Habits today</div>
-          {habitsToday.map((h) => renderRow(h))}
-        </div>
-      )}
-
-      {!hasAnythingToday && doneItems.length === 0 && (
-        <div className="today-allclear">Nothing on the list today.</div>
-      )}
-      {!hasAnythingToday && doneItems.length > 0 && (
-        <div className="today-allclear">✦ All done for today. Nice.</div>
-      )}
-
       {(() => {
         const now = new Date();
         const day = now.getDay(); // 0=Sun, 1=Mon … 6=Sat
@@ -3554,27 +3587,6 @@ function Today({
         );
       })()}
 
-      <section className="today-section" aria-labelledby="today-upcoming-heading">
-        <div className="today-section-head" id="today-upcoming-heading">Next 7 days</div>
-        {upcomingTasks.length > 0
-          ? upcomingTasks.map((task) => renderRow(task))
-          : <div className="today-allclear">No tasks due in the next 7 days.</div>}
-      </section>
-
-      {/* Done — collapsed by default */}
-      {doneItems.length > 0 && (
-        <div className="today-section done">
-          <button
-            className="today-done-toggle"
-            onClick={() => setShowDone((v) => !v)}
-          >
-            <Chevron up={showDone} />
-            Done today
-            <span className="today-count">{doneItems.length}</span>
-          </button>
-          {showDone && doneItems.map((h) => renderRow(h))}
-        </div>
-      )}
     </div>
   );
 }

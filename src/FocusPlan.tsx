@@ -102,8 +102,8 @@ export function QuickActions({task}:{task:Habit}) {
   </button>;
 }
 
-export function FocusPlan({today,owner,tasks,context,complete,edit}:{
-  today:string; owner:string; tasks:(Habit & {note?:string})[]; context:(t:Habit)=>string;
+export function FocusPlan({today,owner,tasks,context,complete,edit,children}:{
+  children?:ReactNode; today:string; owner:string; tasks:(Habit & {note?:string})[]; context:(t:Habit)=>string;
   complete:(id:string)=>void; edit:(id:string,changes:Partial<Habit>)=>void;
 }) {
   const storageKey = 'align-week-plan:' + owner;
@@ -150,7 +150,8 @@ export function FocusPlan({today,owner,tasks,context,complete,edit}:{
     if (!sprint) return;
     close(); complete(sprint.id); setPlan({...plan,sprint:undefined});
   };
-  return <section className="fp" aria-label="Focus plan">
+  return <>
+    <section className="fp" aria-label="Today’s sprint">
     <div className="fp-card">
       <div className="fp-head">Today’s sprint <span>{sprint?1:0}/1</span></div>
 
@@ -163,13 +164,16 @@ export function FocusPlan({today,owner,tasks,context,complete,edit}:{
         </div>
       </> : <small>Tap a task’s target in Align once for today, twice for this week.</small>}
     </div>
+    </section>
+    {children}
+    <section className="fp fp-week" aria-label="This week">
     <div className="fp-card">
       <div className="fp-head">This week <span>{outcomes.length}/{LIMIT}</span></div>
       <small>{short(plan.week)} – {short(shift(plan.week,6))} · {outcomes.filter(t=>t.completed).length} completed</small>
       {excess>0 && <p className="fp-alert" role="status">Over capacity by {excess}. Remove a pick, reschedule a task or keep all {outcomes.length}.</p>}
       {outcomes.map(t=><div className="fp-row" key={t.id}>
         <div>{t.completed?'✓ ':''}{t.title}
-          <small>{scheduled(t)?'Scheduled '+short(t.startDate!):'Selected'}{due(t)}</small>
+          <small>{t===sprint?'Today’s sprint':scheduled(t)?'Scheduled '+short(t.startDate!):context(t)}{due(t)}</small>
         </div>
         {!t.completed && <div className="fp-actions">
           {!sprint && <button onClick={()=>setPlan(chooseSprint(plan,t.id))}>Sprint</button>}
@@ -178,7 +182,7 @@ export function FocusPlan({today,owner,tasks,context,complete,edit}:{
         </div>}
       </div>)}
 
-      <small>Scheduled tasks count automatically. Manual picks and sprint stay on this device.</small>
+
       {unsaved && <p role="alert">Browser storage unavailable. Picks won’t persist.</p>}
       {!!previous.length && <details><summary>Unfinished last week ({previous.length})</summary>
         {previous.map(t=><button className="fp-option" key={t.id} onClick={()=>selectWeekly(t)}>+ {t.title}</button>)}
@@ -197,5 +201,5 @@ export function FocusPlan({today,owner,tasks,context,complete,edit}:{
         </div>
       </> : null}
     </dialog>
-  </section>;
+  </section></>;
 }

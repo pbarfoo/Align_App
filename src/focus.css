@@ -27,3 +27,19 @@
 .fp-target-today { color:var(--accent); background:var(--accent-soft) }
 .fp-target.fp-target-week { color:#58b2ff; background:#123c66; box-shadow:inset 0 0 0 1px #358de0 }
 @media (pointer:coarse) { .fp-target { flex-basis:44px; height:44px; margin:0 } }
+.day-heading {display:flex; align-items:center; justify-content:space-between; gap:10px}
+.day-heading h1 {margin:3px 0 0; font-size:clamp(26px,5vw,34px)}
+.day-heading .eyebrow {margin:0; font-size:11px; letter-spacing:.1em}
+.day-heading .reflect-mini-btn {flex:none}
+.today-section.day-block,.today-section.day-goal {margin:14px 0; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px 6px; min-width:0}
+.day-block .today-section-head {color:var(--text); justify-content:space-between; padding:0 0 10px; margin:0}
+.day-block .today-subhead {margin:12px 0 4px}
+.day-block .habit-row:last-child {border-bottom:none}
+.fp-week .fp-card:first-child {background:var(--surface); border-color:var(--line)}
+.fp-week .fp-head {color:var(--text)}
+.fp-week .fp-head span {color:#83bcff}
+.fp-week .fp-row:last-child {padding-bottom:0}
+.day-goal summary {cursor:pointer; padding-bottom:8px; color:var(--accent)}
+.day-goal .sprint-focus-banner-eyebrow {display:inline-flex; align-items:center}
+.day-goal-title {display:block; font-weight:600; color:var(--text); margin-top:4px; overflow-wrap:anywhere}
+.day-goal .sprint-focus-banner-meta {margin-bottom:0}
