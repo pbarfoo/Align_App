@@ -31,7 +31,7 @@ import {
   type Principle,
 } from './data';
 import { supabase } from './supabase';
-import { FocusPlan } from './FocusPlan';
+import { FocusPlan, QuickPlan, QuickActions } from './FocusPlan';
 import { Radar, reviewQueue, type Decisions, type ReviewDecision, type Opportunity } from './Radar';
 import type { Session } from '@supabase/supabase-js';
 
@@ -748,6 +748,8 @@ export default function App() {
           />
         )}
         {tab === 'align' && (
+          <QuickPlan key={session?.user.id ?? 'local'} owner={session?.user.id ?? 'local'} flash={flash}
+            tasks={activeFocusTasks(goals,habits)}>
           <Align
             domains={domains}
             goals={goals}
@@ -758,6 +760,7 @@ export default function App() {
             onDeleteGoalFromDb={deleteGoalFromDb}
             onDeleteHabitFromDb={deleteHabitFromDb}
           />
+          </QuickPlan>
         )}
         {tab === 'today' && (
           <Today owner={session?.user.id ?? "local"}
@@ -1963,6 +1966,7 @@ function Align({
                         >{h.title}</span>
                       </div>
                       <TaskNotes note={h.note} />
+                      <QuickActions task={h} />
                       <div className="node-foot">
                         <span className="goal-date">
                           {h.kind === 'task' ? getTaskCountdown(h) : getRecurrenceString(h)}
@@ -2224,6 +2228,7 @@ function ShortWithActions({
                 </span>
               </div>
               <TaskNotes note={h.note} />
+              <QuickActions task={h} />
               <div className="node-foot">
                 <span className="goal-date">
                   {h.kind === 'task'
@@ -2902,6 +2907,11 @@ function GoalNode({
 }
 
 /* ---------------- Today ---------------- */
+function activeFocusTasks(goals: Goal[], habits: Habit[]) {
+  const inactive = expandGoalSubtrees(goals, goals.filter(g=>g.archivedAt || g.completedAt).map(g=>g.id));
+  return habits.filter(h=>h.kind==='task' && !inactive.has(h.goalId));
+}
+
 function Today({
   owner,
   habits: allHabits,
@@ -3344,7 +3354,7 @@ function Today({
       <div className="eyebrow">Today</div>
       <h1>Focus</h1>
       <FocusPlan key={owner + today} owner={owner} today={today} tasks={tasks}
-        complete={toggle} edit={editHabit}
+        complete={toggle} edit={editHabit} browse={{goals,domains,subtree:goalSubtreeIds}}
         context={t => [domains.find(d => d.id === domainOf(t.goalId))?.name, lineage(t.goalId)].filter(Boolean).join(' · ')} />
 
       <div className="today-reflect-row">

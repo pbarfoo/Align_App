@@ -36,36 +36,32 @@ describe('Today focus plan',()=>{
 
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { FocusPlan } from './FocusPlan';
+import { FocusPlan, suggestions, toggleWeek } from './FocusPlan';
 
 it('renders every scheduled outcome and a soft capacity warning without blocking selection',()=>{
   const tasks = [...['Alpha','Bravo','Charlie','Delta'].map(id=>task(id,plan.day)),task('Echo')];
   const html = renderToStaticMarkup(createElement(FocusPlan,{
-    today:plan.day,owner:'sample',tasks,context:()=> 'Career',complete:()=>{},edit:()=>{}
+    browse:{goals:[],domains:[],subtree:()=>new Set<string>()},today:plan.day,owner:'sample',tasks,context:()=> 'Career',complete:()=>{},edit:()=>{}
   }));
-  for (const t of tasks) expect(html).toContain(t.title);
+  for (const t of tasks.slice(0,4)) expect(html).toContain(t.title);
   expect(html).toContain('Over capacity by 1');
   expect(html).toContain('4/3');
   expect(html).toContain('Select task');
-  expect(html).toContain('value="Echo"');
+  expect(html).toContain('Select weekly tasks');
 });
 
-it('shows native goal-grouped dropdowns and excludes finished tasks and habits',()=>{
-  const tasks:Habit[]=[
-    {...task('Write draft'),goalId:'thesis',dueDate:'2027-01-05'},
-    {...task('Edit film'),goalId:'thesis'},
-    {...task('Dinner'),goalId:'friends'},
-    {...task('Exercise'),kind:'habit'},
-    {...task('Finished'),completed:true},
-  ];
-  const html=renderToStaticMarkup(createElement(FocusPlan,{
-    today:plan.day,owner:'sample',tasks,context:t=>t.goalId==='thesis'?'Career · Finish the MFA':'Community · Friendships',
-    complete:()=>{},edit:()=>{}
-  }));
-  expect(html.match(/<select /g)?.length).toBe(2);
-  expect(html.match(/<optgroup label="Career · Finish the MFA">/g)?.length).toBe(2);
-  expect(html).toContain('Community · Friendships');
-  expect(html).toContain('Write draft · Due');
-  expect(html).not.toContain('Exercise');
-  expect(html).not.toContain('Finished');
+it('puts weekly commitments before other deadlines without duplicating them',()=>{
+  const rows=[{...task('due'),dueDate:plan.day},{...task('pick'),dueDate:plan.day},
+    {...task('late'),dueDate:plan.week},{...task('next'),dueDate:'2027-01-05'},task('other')];
+  const ids=new Set(['pick']);
+  const daily=suggestions(rows,plan,ids,true);
+  expect(daily.selected.map(t=>t.id)).toEqual(['pick']);
+  expect(daily.due.map(t=>t.id)).toEqual(['late','due','next']);
+  expect(suggestions(rows,plan,ids,false).due.map(t=>t.id)).toEqual(['late','due']);
+});
+it('allows multiple picks, clearing the sprint only when its own task is removed',()=>{
+  const picks=toggleWeek(chooseSprint(plan,'a'),'b');
+  expect(picks.picks).toEqual(['a','b']);
+  expect(toggleWeek(picks,'b').sprint).toBe('a');
+  expect(toggleWeek(picks,'a')).toMatchObject({picks:['b'],sprint:undefined});
 });
