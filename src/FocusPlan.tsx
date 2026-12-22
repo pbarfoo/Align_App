@@ -35,6 +35,34 @@ function readPlan(storageKey: string, today: string) {
   catch { return planFor(today); }
 }
 
+// Native select keeps the picker compact on the Today tab and uses the
+// platform's accessible dropdown on desktop and mobile.
+function TaskSelect({tasks, context, value, placeholder, name, onSelect, weeklyIds}:{
+  tasks:Habit[]; context:(t:Habit)=>string; value:string; placeholder:string;
+  name:string; onSelect:(t:Habit)=>void; weeklyIds?:Set<string>;
+}) {
+  const groups = new Map<string,{label:string; tasks:Habit[]}>();
+  for (const task of tasks) {
+    const group = groups.get(task.goalId) ?? {label:context(task) || 'Other goals',tasks:[]};
+    group.tasks.push(task);
+    groups.set(task.goalId,group);
+  }
+  return <select aria-label={name} className="fp-select" value={value}
+    disabled={!tasks.length} onChange={e=>{
+      const task=tasks.find(t=>t.id===e.target.value);
+      if(task) onSelect(task);
+    }}>
+    <option value="" disabled>{tasks.length ? placeholder : 'No tasks available'}</option>
+    {[...groups.entries()].sort((a,b)=>a[1].label.localeCompare(b[1].label)).map(([id,group])=>
+      <optgroup key={id} label={group.label}>
+        {group.tasks.sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999') || a.title.localeCompare(b.title)).map(t=>
+          <option key={t.id} value={t.id}>{t.title}{t.dueDate ? ' · Due '+short(t.dueDate) : ''}{weeklyIds?.has(t.id) ? ' · This week' : ''}</option>
+        )}
+      </optgroup>
+    )}
+  </select>;
+}
+
 export function FocusPlan({today,owner,tasks,context,complete,edit}:{
   today:string; owner:string; tasks:(Habit & {note?:string})[]; context:(t:Habit)=>string;
   complete:(id:string)=>void; edit:(id:string,changes:Partial<Habit>)=>void;
@@ -51,8 +79,7 @@ export function FocusPlan({today,owner,tasks,context,complete,edit}:{
   const sprint = open.find(t=>t.id===plan.sprint);
   const previous = open.filter(t=>!outcomes.includes(t) && (plan.previous.includes(t.id) ||
     (t.startDate && t.startDate >= shift(plan.week,-7) && t.startDate < plan.week)));
-  const [mode,setMode] = useState<'week'|'day'|'focus'>();
-  const [query,setQuery] = useState('');
+  const [mode,setMode] = useState<'focus'>();
   const dialog = useRef<HTMLDialogElement>(null);
   const [running,setRunning] = useState(false);
   const [elapsed,setElapsed] = useState(0);
@@ -69,20 +96,19 @@ export function FocusPlan({today,owner,tasks,context,complete,edit}:{
     return ()=>clearInterval(timer);
   },[mode,running,sprint?.id]);
   function close() {
-    setMode(undefined); setRunning(false); setQuery('');
+    setMode(undefined); setRunning(false);
   }
-  function select(t: Habit) {
-    if (mode==='day') setPlan(scheduled(t) ? {...plan,sprint:t.id} : chooseSprint(plan,t.id));
-    else setPlan({...plan,picks:[...plan.picks,t.id]});
-    close();
+  function selectSprint(t: Habit) {
+    setPlan(prev=>scheduled(t) ? {...prev,sprint:t.id} : chooseSprint(prev,t.id));
+  }
+  function selectWeekly(t: Habit) {
+    setPlan(prev=>({...prev,picks:[...new Set([...prev.picks,t.id])]}));
   }
   function remove(id:string) {
     setPlan({...plan,picks:plan.picks.filter(p=>p!==id),sprint:plan.sprint===id?undefined:plan.sprint});
   }
-  const options = open.filter(t=>(mode==='day'?t!==sprint:!outcomes.includes(t)) &&
-    (t.title+' '+context(t)).toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a,b)=>Number(outcomes.includes(b))-Number(outcomes.includes(a)) ||
-      (a.dueDate||'9999').localeCompare(b.dueDate||'9999'));
+  const weeklyIds = new Set(outcomes.map(t=>t.id));
+  const weeklyOptions = open.filter(t=>!weeklyIds.has(t.id));
   const due = (t:Habit) => t.dueDate && <span className={t.dueDate<=today?'fp-alert':''}> · Due {short(t.dueDate)} {t.dueTime}</span>;
   const label = (t:Habit) => <><strong>{t.title}</strong><small>{context(t)}{due(t)}</small></>;
   const finish = () => {
@@ -92,15 +118,15 @@ export function FocusPlan({today,owner,tasks,context,complete,edit}:{
   return <section className="fp" aria-label="Focus plan">
     <div className="fp-card">
       <div className="fp-head">Today’s sprint <span>{sprint?1:0}/1</span></div>
-      {sprint ? <>
-        {label(sprint)}
+      <TaskSelect tasks={open} context={context} value={sprint?.id ?? ''} placeholder="Choose one task" name="Choose today's sprint" onSelect={selectSprint} weeklyIds={weeklyIds} />
+      {sprint && <>
+        <small>{context(sprint)}{due(sprint)}</small>
         <div className="fp-actions">
           <button className="fp-main" onClick={()=>{setMode('focus');setElapsed(0);setRunning(true);}}>Start focus</button>
           <button onClick={finish}>Complete</button>
-          <button onClick={()=>setMode('day')}>Change</button>
           <button onClick={()=>setPlan({...plan,sprint:undefined})}>Clear</button>
         </div>
-      </> : <button className="fp-main" onClick={()=>setMode('day')}>Choose one task</button>}
+      </>}
     </div>
     <div className="fp-card">
       <div className="fp-head">This week <span>{outcomes.length}/{LIMIT}</span></div>
@@ -116,14 +142,14 @@ export function FocusPlan({today,owner,tasks,context,complete,edit}:{
             : <button onClick={()=>remove(t.id)}>Remove</button>}
         </div>}
       </div>)}
-      <button onClick={()=>setMode('week')}>+ Select task</button>
+      <TaskSelect tasks={weeklyOptions} context={context} value="" placeholder="+ Select task" name="Select weekly task" onSelect={selectWeekly} />
       <small>Scheduled tasks count automatically. Manual picks and sprint stay on this device.</small>
       {unsaved && <p role="alert">Browser storage unavailable. Picks won’t persist.</p>}
       {!!previous.length && <details><summary>Unfinished last week ({previous.length})</summary>
-        {previous.map(t=><button className="fp-option" key={t.id} onClick={()=>select(t)}>+ {t.title}</button>)}
+        {previous.map(t=><button className="fp-option" key={t.id} onClick={()=>selectWeekly(t)}>+ {t.title}</button>)}
       </details>}
     </div>
-    <dialog ref={dialog} onCancel={close} aria-label={mode==='focus'?'Focus mode':'Select task'}>
+    <dialog ref={dialog} onCancel={close} aria-label="Focus mode">
       {mode==='focus' && sprint ? <>
         <div className="fp-head">Focus mode</div>
         {label(sprint)}
@@ -134,16 +160,7 @@ export function FocusPlan({today,owner,tasks,context,complete,edit}:{
           <button onClick={()=>setRunning(!running)}>{running?'Pause':'Resume'}</button>
           <button onClick={close}>Exit focus</button>
         </div>
-      </> : <>
-        <div className="fp-head">{mode==='day'?'Today’s sprint':'This week'} <button onClick={close}>Cancel</button></div>
-        {mode==='day' && sprint && <p>Choose a replacement for “{sprint.title}”. It will stay in this week’s plan.</p>}
-        <input aria-label="Search tasks" placeholder="Search tasks or goals" value={query} onChange={e=>setQuery(e.target.value)}/>
-        {options.map(t=><button className="fp-option" key={t.id} onClick={()=>select(t)}>
-          {label(t)}
-          {outcomes.includes(t)?<small>This week</small>:outcomes.length>=LIMIT && <small className="fp-alert">Adds an outcome over capacity</small>}
-        </button>)}
-        {!options.length && <p>No matching open tasks.</p>}
-      </>}
+      </> : null}
     </dialog>
   </section>;
 }

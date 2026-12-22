@@ -20,3 +20,6 @@
 .fp .fp-option strong { font-size:15px }
 .fp-clock { margin:20px 0; font-size:2.5rem; font-variant-numeric:tabular-nums; color:var(--accent) }
 .fp-note { white-space:pre-wrap; max-height:32dvh; overflow:auto; margin:16px 0 }
+.fp .fp-select { width:100%; min-width:0; max-width:100%; margin:4px 0; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-2); color:var(--text); font:inherit; font-size:16px; color-scheme:dark; text-overflow:ellipsis; }
+.fp .fp-select:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.fp .fp-select:disabled { opacity:.6 }
